@@ -174,7 +174,7 @@ const W = {
     <div class="rzad">${link({ t: 'cw', id: c.id }, 'Wszystkie serie po kolei')}${ja() ? `<button class="btn cichy" id="zrob" ${ok ? 'disabled' : ''}>${ok ? 'Zrobione dzisiaj' : 'Oznacz jako zrobione'}</button>` : ''}</div><p class="uwaga">Lepiej skończyć 5 sekund wcześniej z dobrą postawą niż ćwiczyć z krzywymi plecami.</p></div></div></div></div>
     <div class="w sek"><div class="rzad">${i ? `<a class="btn cichy maly" href="#cw-${T.cw[i - 1].id}">Poprzednie: ${T.cw[i - 1].k}</a>` : ''}${po ? `<a class="btn cichy maly" href="#cw-${po.id}">Następne: ${po.k}</a>` : ''}</div></div></div>`;
   },
-  stoper() { return `<div class="stoper"><h1>Stoper</h1><fieldset class="wyb"><legend hidden>Tryb</legend>${[[0, 'Mierz czas w górę'], [20, '20 s'], [25, '25 s'], [30, '30 s'], [60, '60 s'], [75, '75 s'], [90, '90 s']].map(([v, t]) => `<label><input type="radio" name="st" value="${v}" ${ST.cel === v ? 'checked' : ''}>${t}</label>`).join('')}</fieldset><div class="num" id="st" role="timer">0</div><div class="rzad"><button class="btn" id="stStart">Start</button><button class="btn cichy" id="stZero">Wyzeruj</button></div></div>`; },
+  stoper() { return `<div class="stoper"><h1>Stoper</h1><fieldset class="wyb"><legend hidden>Tryb</legend>${[[0, 'Mierz czas w górę'], [20, '20 s'], [25, '25 s'], [30, '30 s'], [60, '60 s'], [75, '75 s'], [90, '90 s']].map(([v, t]) => `<label><input type="radio" name="st" value="${v}" ${ST.cel === v ? 'checked' : ''}>${t}</label>`).join('')}</fieldset><div class="stl"><button class="btn cichy" id="stM" aria-label="Odejmij 5 sekund">−5 s</button><div class="num" id="st" role="timer">0</div><button class="btn cichy" id="stP" aria-label="Dodaj 5 sekund">+5 s</button></div><div class="rzad"><button class="btn" id="stStart">Start</button><button class="btn cichy" id="stZero">Wyzeruj</button></div></div>`; },
   postepy() {
     const g = ja(); if (!g) return `<div class="w sek"><h1>Postępy</h1><p>Załóż profil, a tutaj zobaczysz swoje gwiazdki, odznaki i kalendarz treningów.</p><div><a class="btn" href="#profil">Załóż profil</a></div></div>`;
     const s = staty(g), dz = new Date(), d = new Date(dz.getFullYear(), dz.getMonth() + mies, 1), r = d.getFullYear(), m = d.getMonth(), wst = (new Date(r, m, 1).getDay() + 6) % 7, ile = new Date(r, m + 1, 0).getDate();
@@ -232,7 +232,7 @@ function stRys() {
   }
   const v = ST.cel ? Math.ceil(ST.cel - t) : t, mm = x => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
   const txt = ST.cel ? (v >= 60 ? mm(v) : v) : mm(v), przyc = ST.idzie ? 'Stop' : ST.ma ? 'Dalej' : 'Start';
-  if ($('#st')) { $('#st').textContent = ST.cel ? txt : `${txt},${Math.floor(v * 10 % 10)}`; $('#stStart').textContent = przyc; }
+  if ($('#st')) { $('#st').textContent = ST.cel ? txt : `${txt},${Math.floor(v * 10 % 10)}`; $('#stStart').textContent = przyc; for (const b of ['#stM', '#stP']) { $(b).disabled = ST.idzie; $(b).hidden = !ST.cel; } document.querySelectorAll('[name=st]').forEach(e => e.checked = +e.value === ST.cel); }
   const P = $('#pasek'), w = (q, x) => { const e = $(q, P); if (e.textContent !== String(x)) e.textContent = x; };
   w('#pT', txt); w('#pStart', przyc); P.classList.toggle('idzie', ST.idzie);
   const r = c?.T.przerwa; $('#pPrz').hidden = !r || ST.idzie; w('#pPrz', `Przerwa ${r || ''} s`);
@@ -293,6 +293,7 @@ document.addEventListener('click', e => {
       if (s) for (const [d, x] of Object.entries(n.dni)) { const y = s.dni[d] ||= { cw: [], tr: [] }; for (const k of ['cw', 'tr']) y[k] = [...new Set([...y[k], ...x[k]])]; } else pamiec.gracze.push(n);
       pamiec.kto = n.id; zapisz(); location.hash = 'postepy'; } catch { $('#bladKod').textContent = 'Ten kod jest niepełny. Skopiuj go jeszcze raz w całości.'; } },
     wstecz, stStart, pStart: stStart, stZero: zeruj, pZero: zeruj,
+    stM() { A.pM(); }, stP() { A.pP(); },
     pM() { ST.ma = 0; ST.cel = Math.max(5, ST.cel - 5); stRys(); }, pP() { ST.ma = 0; ST.cel = Math.min(600, ST.cel + 5); stRys(); },
     pPrz() { ST.przerwa = true; stNastaw(CW[ST.cw].T.przerwa); stStart(); }
   };
