@@ -1,5 +1,5 @@
 // Dane animacji 3D: długość pętli, kamera, kierunek przodu i rekwizyty. Kopia pliku cwiczenia.json.
-const PLIK3D = "3d/zawodnik-b15603b9.glb";
+const PLIK3D = "3d/zawodnik-35f4cea8.glb";
 const MODEL3D = {
   "krzeselko": {"dl": 5.0, "kamera": [2.268, 1.134, 1.591], "cel": [-0.011, 0.699, 0.055], "przod": [0, 0, 1], "rekwizyty": []},
   "krzeselko-sciana": {"dl": 8.0, "kamera": [2.236, 1.114, 1.563], "cel": [-0.067, 0.635, 0.123], "przod": [0, 0, 1], "rekwizyty": [{"typ": "sciana", "poz": [0.0, 0.75, -0.181], "wym": [1.1, 1.5, 0.1], "obrot": 0}]},
