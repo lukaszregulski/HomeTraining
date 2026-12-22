@@ -153,9 +153,9 @@ function otworz(co) {
 function pokazBox(kl, html) { if (box.hidden && hasz() !== 'sesja') location.hash = 'sesja'; box.className = kl; box.innerHTML = html; box.hidden = false; document.body.style.overflow = 'hidden'; for (const i of ['gora', 'widok', 'dol']) $('#' + i).inert = true; }
 const zamknij = () => hasz() === 'sesja' ? wstecz() : schowaj();
 function schowaj() { G && zapamietaj(); G = null; clearInterval(zegar); Widok3D.mniejszy(); try { speechSynthesis.cancel(); } catch {} czuwaj(); box.hidden = true; box.innerHTML = ''; document.body.style.overflow = ''; for (const i of ['gora', 'widok', 'dol']) $('#' + i).inert = false; rysuj(); }
-let zegar;
+let zegar; const zdobyte = s => ODZNAKI.filter(o => { const [a, b] = o.f(s); return a >= b; }).map(o => o.n);
 function zacznij(co, stan) {
-  G = { co, K: plan(co), i: 0, zost: 0, od: 0, pauza: false, zrob: {}, tr: {}, ...stan }; budz();
+  G = { co, K: plan(co), i: 0, zost: 0, od: 0, pauza: false, zrob: {}, tr: {}, ...stan }; const g = ja(); if (g) { const s = staty(g); G.przed = { gw: s.gw, odz: zdobyte(s) }; } budz();
   krok(G.i, stan?.zost); if (stan) pauza(true); clearInterval(zegar); zegar = setInterval(tik, 100); czuwaj();
 }
 function zapamietaj() { const g = ja(); if (!g) return; g.przerwany = G && G.i < G.K.length ? { co: G.co, i: G.i, zost: Math.ceil(zostalo()), zrob: G.zrob, tr: G.tr, d: data(), tempo: { ...mojeTempo() } } : null; zapisz(); }
@@ -193,7 +193,7 @@ function tik() {
   $('#t').textContent = s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : s; box.style.setProperty('--p', 1 - z / k.s); box.classList.toggle('koncowka', !G.pauza && s <= 5 && s > 0);
   if (k.f === 'rozg') { const kr = TRENINGI.find(t => t.id === k.T).kroki, n = Math.min(kr.length - 1, Math.floor((k.s - z) / k.s * kr.length + 1e-6));
     if (n !== G.kr) { G.kr = n; $('#nz').textContent = kr[n][1]; $('#sc').innerHTML = scena({ id: kr[n][0], k: kr[n][1] }, 1); podepnij(); pik(660); mow(kr[n][1]); $('#wst').disabled = !n && !G.i; $('#dal').textContent = n === kr.length - 1 ? 'Rozgrzewka gotowa' : 'Następne'; }
-    box.querySelectorAll('.lista li').forEach((l, i) => l.className = i === n ? 'teraz' : ''); }
+    box.querySelectorAll('.lista li').forEach((l, i) => { if (i === n && !l.className) { const u = l.parentElement; u.scrollLeft = l.offsetLeft - u.offsetLeft - 20; } l.className = i === n ? 'teraz' : ''; }); }
   if (G.pauza) return;
   if (k.pol && !G.pol && z <= k.s / 2) { G.pol = true; pik(660, 250); $('.faza', box).textContent = 'Zmiana strony!'; mow('Zmiana strony'); }
   if (s !== G.last) { if (G.last !== null && s <= (k.s > 6 ? 5 : 3) && s > 0) odlicz(s); G.last = s; if (s % 5 === 0) zapamietaj(); }
@@ -201,9 +201,9 @@ function tik() {
 }
 function koniec() {
   Widok3D.mniejszy();
-  const co = G.co, n = Object.keys(G.zrob).length, g = ja(); clearInterval(zegar); if (g) { g.przerwany = null; zapisz(); } G = null; czuwaj(); [659, 784, 1047, 1319].forEach((h, i) => pik(h, 500, .35 + i * .14));
+  const przed = G.przed, co = G.co, n = Object.keys(G.zrob).length, g = ja(); clearInterval(zegar); if (g) { g.przerwany = null; zapisz(); } G = null; czuwaj(); const s1 = g && przed && staty(g), gwn = s1 ? s1.gw - przed.gw : 0, noweO = s1 ? zdobyte(s1).filter(x => !przed.odz.includes(x)) : []; [659, 784, 1047, 1319].forEach((h, i) => pik(h, 500, .35 + i * .14));
   const roz = co.t === 'obwod', gra = co.t === 'rozg';
-  pokazBox('cale', `<div class="okno">${scena({ id: 'pajacyki', k: 'Radość' }, 1)}<h2>${gra ? 'Mięśnie rozgrzane!' : 'Brawo, zrobione!'}</h2><p>${gra ? 'Czas na ćwiczenia.' : n ? `${n} ${odmiana(n, 'ćwiczenie zaliczone', 'ćwiczenia zaliczone', 'ćwiczeń zaliczonych')} w tej sesji.` : 'Następnym razem spróbuj wytrzymać chociaż 5 sekund ćwiczenia, żeby je zaliczyć.'}</p>${zostaloDzis()}${!g && n ? '<p>Załóż profil, żeby następnym razem zapisać gwiazdki.</p>' : ''}<div class="rzad">${gra ? '<button class="btn" id="dalej">Zacznij ćwiczenia</button>' : roz ? '<button class="btn" id="dalej">Teraz rozciąganie</button>' : ''}<button class="btn ${gra || roz ? 'cichy' : ''}" id="ok">Wróć do planu</button></div></div>`);
+  pokazBox('cale', `<div class="okno">${scena({ id: 'pajacyki', k: 'Radość' }, 1)}<h2>${gra ? 'Mięśnie rozgrzane!' : 'Brawo, zrobione!'}</h2><p>${gra ? 'Czas na ćwiczenia.' : n ? `${n} ${odmiana(n, 'ćwiczenie zaliczone', 'ćwiczenia zaliczone', 'ćwiczeń zaliczonych')} w tej sesji.` : 'Następnym razem spróbuj wytrzymać chociaż 5 sekund ćwiczenia, żeby je zaliczyć.'}</p>${gwn > 0 ? `<p class="nagr">${ik('gw')}<b>+${gwn} ${odmiana(gwn, 'gwiazdka', 'gwiazdki', 'gwiazdek')}</b>${noweO.map(x => `<span>Nowa odznaka: ${x}</span>`).join('')}</p>` : ''}${zostaloDzis()}${!g && n ? '<p>Załóż profil, żeby następnym razem zapisać gwiazdki.</p>' : ''}<div class="rzad">${gra ? '<button class="btn" id="dalej">Zacznij ćwiczenia</button>' : roz ? '<button class="btn" id="dalej">Teraz rozciąganie</button>' : ''}<button class="btn ${gra || roz ? 'cichy' : ''}" id="ok">Wróć do planu</button></div></div>`);
   podepnij(); if ($('#dalej')) $('#dalej').onclick = () => zacznij(gra ? { t: 'obwod', id: co.id } : { t: 'rozc', id: 'rozciaganie' }); $('#ok').onclick = zamknij; $('#ok').focus();
 }
 addEventListener('keydown', e => { if (box.hidden) return; if (e.key === 'Escape' && !Widok3D.jestDuzy()) zamknij(); if (e.key === ' ' && G && e.target.tagName !== 'BUTTON') { e.preventDefault(); pauza(!G.pauza); } });
@@ -370,7 +370,7 @@ function stRys() {
   const kon = !!ST.cel && ST.idzie && ST.cel - t <= 5; for (const e of [P, $('.stoper')]) if (e) { e.style.setProperty('--p', ST.cel ? t / ST.cel : t % 60 / 60); e.classList.toggle('koncowka', kon); }
   for (const b of ['#pM', '#pP']) $(b).disabled = ST.idzie || !ST.cel;
 }
-$('#pasek').innerHTML = `<div class="tor ptor"><i></i>${ik('pilka')}</div><div class="w"><div class="pop"><b id="pInfo" role="status"></b><span id="pIle" aria-hidden="true"></span><button class="btn cichy maly" id="pPrz"></button></div><div class="pst"><button id="pM" class="kolko" aria-label="Odejmij 5 sekund">−5</button><a href="#stoper" id="pT" class="num" aria-label="Czas, otwórz duży stoper"></a><button id="pP" class="kolko" aria-label="Dodaj 5 sekund">+5</button></div><div class="pst"><button class="btn maly" id="pStart"></button><button class="btn cichy maly" id="pZero">Zeruj</button></div></div>`;
+$('#pasek').innerHTML = `<div class="tor ptor"><i></i>${ik('pilka')}</div><div class="w"><div class="pop"><b id="pInfo" role="status"></b><span id="pIle" aria-hidden="true"></span><button class="btn cichy maly" id="pPrz"></button></div><div class="pst"><button id="pM" class="kolko" aria-label="Odejmij 5 sekund">−5</button><a href="#stoper" id="pT" class="num" title="Otwórz duży stoper"></a><button id="pP" class="kolko" aria-label="Dodaj 5 sekund">+5</button></div><div class="pst"><button class="btn maly" id="pStart"></button><button class="btn cichy maly" id="pZero">Zeruj</button></div></div>`;
 new ResizeObserver(() => document.documentElement.style.setProperty('--pas', $('#pasek').offsetHeight + 'px')).observe($('#pasek'));
 setInterval(() => ST.idzie && stRys(), 60);
 $('#rady').innerHTML = `<h2>Wskazówki organizacyjne i techniczne</h2><ul>${WSKAZOWKI.map(([a, b]) => `<li><b>${a}</b>${b[0].toUpperCase() + b.slice(1)}</li>`).join('')}</ul>`;
