@@ -160,7 +160,7 @@ const W = {
     ${g ? `<div class="cel"><span>${[0, 1, 2].map(i => ik('pilka', 'pilka' + (i < n ? '' : ' nie'))).join('')}</span><span>${n >= 3 ? 'Cel tygodnia zdobyty! Pora na odpoczynek.' : `Treningi w tym tygodniu: ${n}. Cel to 2–3.`}</span></div>` : ''}
     <div class="rzad">${p ? '<button class="btn" id="wznow">Dokończ: ' + nazwaCo(p.co) + '</button>' : g ? '' : '<a class="btn" href="#profil">Załóż profil</a>'}<a class="btn ${p || !g ? 'cichy' : ''}" href="#kartka" data-kartka>Zobacz plan</a></div></div>${pokoj()}</div></div>
     <div class="w mapa" id="mapa"><div class="kartki"><article class="kartka"><div class="dok"><small>Kategoria Orlik Starszy (U-11, 10–11 lat) • Trening domowy</small><h2>Plany treningowe z ciężarem własnego ciała</h2><p>Zestaw 3 jednostek ogólnorozwojowych oraz program rozciągania po treningu.</p></div>${czesc(TRENINGI[0])}${czesc(TRENINGI[1])}</article>
-    <article class="kartka">${czesc(TRENINGI[2])}${czesc(ROZCIAGANIE)}<section class="rady"><h3>Wskazówki organizacyjne i techniczne:</h3><ul>${WSKAZOWKI.map(([a, b]) => `<li><b>${a}:</b> ${b}</li>`).join('')}</ul></section></article></div></div>`;
+    <article class="kartka">${czesc(TRENINGI[2])}${czesc(ROZCIAGANIE)}</article></div></div>`;
   },
   trening(T) {
     const R = T === ROZCIAGANIE;
@@ -242,6 +242,7 @@ function stRys() {
 }
 $('#pasek').innerHTML = `<div class="ptor"><i id="pTor"></i></div><div class="w"><div class="pop"><b id="pInfo" role="status"></b><span id="pIle" aria-hidden="true"></span><button class="btn cichy maly" id="pPrz"></button></div><div class="pst"><button id="pM" class="kolko" aria-label="Odejmij 5 sekund">−5</button><a href="#stoper" id="pT" class="num" role="timer" aria-label="Czas, otwórz duży stoper"></a><button id="pP" class="kolko" aria-label="Dodaj 5 sekund">+5</button></div><div class="pst"><button class="btn maly" id="pStart"></button><button class="btn cichy maly" id="pZero">Zeruj</button></div></div>`;
 setInterval(() => ST.idzie && stRys(), 60);
+$('#rady').innerHTML = `<h2>Wskazówki organizacyjne i techniczne</h2><ul>${WSKAZOWKI.map(([a, b]) => `<li><b>${a}</b>${b[0].toUpperCase() + b.slice(1)}</li>`).join('')}</ul>`;
 
 /* Nawigacja: każdy widok ma wpis w historii, więc systemowe „wstecz” cofa o jeden ekran, a w trakcie treningu tylko go zamyka */
 const hasz = () => decodeURIComponent(location.hash.slice(1)) || 'plan';
