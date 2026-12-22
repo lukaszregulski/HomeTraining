@@ -3,6 +3,7 @@ const $ = (s, r = document) => r.querySelector(s), esc = s => String(s).replace(
 const RUCH = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 const CW = {}; for (const T of [...TRENINGI, ROZCIAGANIE]) for (const c of T.cw) CW[c.id] = { ...c, T };
 const IK = { wstecz: '<path d="M14 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>', dom: '<path d="M12 3L2.5 11.5H5V21h5v-6h4v6h5v-9.500h2.500z" fill="currentColor"/>', duze: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>', strz: '<path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>', play: '<path d="M7 4v16l13-8z" fill="currentColor"/>', ok: '<path d="M4 12l6 6L20 6" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
+  gw: '<path d="M12 1.500l3.200 6.900 7.500.9-5.500 5.200 1.400 7.400L12 18.200l-6.600 3.700 1.400-7.400L1.300 9.300l7.500-.9z" fill="currentColor"/>',
   pilka: '<circle cx="12" cy="12" r="10.5" fill="#fff" stroke="#14204f"/><path d="M12 7l4.7 3.4-1.8 5.6H9.1L7.3 10.4zM12 7V2M16.7 10.4l5-1.6M14.9 16l3 4M9.1 16l-3 4M7.3 10.4l-5-1.6" fill="#14204f" stroke="#14204f" stroke-width="1.3"/>' };
 const ik = (n, c = '') => `<svg viewBox="0 0 24 24" class="${c}" aria-hidden="true">${IK[n]}</svg>`;
 const odmiana = (n, a, b, c) => n === 1 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? b : c;
@@ -100,10 +101,14 @@ if (RUCH) { let o = 0; const klatka = t => { if (t - o > 30) { o = t; for (const
 
 /* Dźwięk */
 let ac; const budz = () => { try { ac ||= new (window.AudioContext || webkitAudioContext)(); ac.resume(); } catch {} };
-function pik(hz, ms = 130, za = 0) {
-  if (!pamiec.dzwiek || !ac) return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + za;
-  o.frequency.value = hz; o.connect(g).connect(ac.destination); g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + ms / 1000); o.start(t); o.stop(t + ms / 1000);
+function pik(hz, ms = 130, za = 0) { // miękki dzwonek: ton podstawowy i dwa szybko gasnące alikwoty
+  if (!pamiec.dzwiek || !ac) return; const t = ac.currentTime + za + .01, dl = Math.max(.35, ms / 1000);
+  for (const [k, gl, d] of [[1, .3, dl], [2, .1, dl * .6], [4, .07, .09]]) {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = hz * k; o.connect(g).connect(ac.destination);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(gl, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.start(t); o.stop(t + d + .02);
+  }
 }
+const odlicz = s => pik([880, 784, 659, 587, 523][s - 1], 300), final = () => [1047, 1319, 1568].forEach((h, i) => pik(h, 600, i * .09)); // 5, 4, 3, 2, 1 coraz wyżej i akord na koniec
 function mow(t) { if (!pamiec.dzwiek) return; try { const u = new SpeechSynthesisUtterance(t); u.lang = 'pl-PL'; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {} }
 
 /* Kroki minutnika */
@@ -161,8 +166,8 @@ function krok(i, zost) {
   G.pauza = false; G.kon = performance.now() + (zost ?? k.s) * 1000; G.last = null; G.pol = false; zapamietaj();
   const nast = G.K.slice(G.i + 1).find(x => x.f === 'praca'), praca = k.f === 'praca' || k.f === 'rozg', kol = (T || c.T).kolor;
   const faza = k.f === 'rozg' ? 'Rozgrzewka' : k.f === 'praca' ? (k.st || 'Ćwicz!') : k.f === 'start' ? 'Przygotuj się' + (k.st ? ': ' + k.st : '') : k.dl ? `Długa przerwa po ${k.dl}` : 'Przerwa';
-  pokazBox((praca ? 'praca ' : '') + kol, `<div class="gg"><span>${nazwaCo(G.co)}${k.n ? `, ${c.T.nr === 3 ? 'runda' : 'seria'} ${k.r} z ${k.n}` : ''}</span><span class="rzad"><button class="btn cichy maly" id="dz">${pamiec.dzwiek ? 'Wycisz' : 'Włącz dźwięk'}</button><button class="btn cichy maly" id="x">Zakończ</button></span></div>
-  <div class="gs"><div id="sc">${T ? scena({ id: T.kroki[0][0], k: T.kroki[0][1] }, 1) : scena(c, 0, k.f !== 'praca')}</div><div class="gt"><span class="faza">${faza[0].toUpperCase() + faza.slice(1)}</span><span class="num" id="t" role="timer"></span><div class="tor"><i id="tor"></i></div>
+  pokazBox((praca ? 'praca ' : '') + kol, `<div class="fala" aria-hidden="true"></div><div class="gg"><span>${nazwaCo(G.co)}${k.n ? `, ${c.T.nr === 3 ? 'runda' : 'seria'} ${k.r} z ${k.n}` : ''}</span><span class="rzad"><button class="btn cichy maly" id="dz">${pamiec.dzwiek ? 'Wycisz' : 'Włącz dźwięk'}</button><button class="btn cichy maly" id="x">Zakończ</button></span></div>
+  <div class="gs"><div id="sc">${T ? scena({ id: T.kroki[0][0], k: T.kroki[0][1] }, 1) : scena(c, 0, k.f !== 'praca')}</div><div class="gt"><span class="faza">${faza[0].toUpperCase() + faza.slice(1)}</span><span class="num" id="t" role="timer"></span><div class="tor"><i></i>${ik('pilka')}</div>
   <h2 id="nz">${T ? T.kroki[0][1] : (praca ? '' : 'Za chwilę: ') + esc(c.k)}</h2>${T ? `<ul class="lista">${T.kroki.map(x => `<li>${x[1]}</li>`).join('')}</ul>` : `<p class="tip ${praca ? '' : 'ust'}">${praca ? c.tip : JAK[c.id][0]}</p>`}${praca && nast && nast.c !== k.c ? `<p>Potem: ${esc(CW[nast.c].k)}</p>` : ''}</div></div>
   <div class="gd"><button class="btn cichy" id="wst" ${G.i ? '' : 'disabled'}>Poprzednie</button><button class="btn" id="pz">Pauza</button><button class="btn cichy" id="dal">${k.f === 'praca' ? 'Kończę wcześniej' : k.f === 'rozg' ? 'Rozgrzewka gotowa' : 'Dalej'}</button></div>`);
   podepnij(); $('#x').onclick = zamknij; $('#pz').onclick = () => pauza(!G.pauza); $('#wst').onclick = () => krok(G.i - 1);
@@ -175,18 +180,18 @@ function krok(i, zost) {
 function zal(k) { G.zrob[k.c] = 1; zalicz('cw', k.c); if (k.tr) { G.tr[k.tr] = (G.tr[k.tr] || 0) + 1; const wsz = G.K.filter(x => x.tr === k.tr).length; if (G.tr[k.tr] >= wsz * .6) zalicz('tr', k.tr); } }
 function tik() {
   if (!G) return; const k = G.K[G.i], z = zostalo(), s = Math.ceil(z);
-  $('#t').textContent = s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : s; $('#tor').style.width = (1 - z / k.s) * 100 + '%';
+  $('#t').textContent = s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : s; box.style.setProperty('--p', 1 - z / k.s); box.classList.toggle('koncowka', !G.pauza && s <= 5 && s > 0);
   if (k.f === 'rozg') { const kr = TRENINGI.find(t => t.id === k.T).kroki, n = Math.min(kr.length - 1, Math.floor((k.s - z) / k.s * kr.length));
     if (n !== G.kr) { G.kr = n; $('#nz').textContent = kr[n][1]; $('#sc').innerHTML = scena({ id: kr[n][0], k: kr[n][1] }, 1); podepnij(); pik(660); mow(kr[n][1]); }
     box.querySelectorAll('.lista li').forEach((l, i) => l.className = i === n ? 'teraz' : ''); }
   if (G.pauza) return;
   if (k.pol && !G.pol && z <= k.s / 2) { G.pol = true; pik(660, 250); $('.faza', box).textContent = 'Zmiana strony!'; mow('Zmiana strony'); }
-  if (s !== G.last) { if (G.last !== null && s <= 3 && s > 0) pik(520); G.last = s; if (s % 5 === 0) zapamietaj(); }
-  if (z <= 0) { if (k.f === 'praca') { zal(k); pik(1180, 400); } krok(G.i + 1); }
+  if (s !== G.last) { if (G.last !== null && s <= (k.s > 6 ? 5 : 3) && s > 0) odlicz(s); G.last = s; if (s % 5 === 0) zapamietaj(); }
+  if (z <= 0) { if (k.f === 'praca') { zal(k); final(); } krok(G.i + 1); }
 }
 function koniec() {
   Widok3D.mniejszy();
-  const co = G.co, n = Object.keys(G.zrob).length, g = ja(); clearInterval(zegar); if (g) { g.przerwany = null; zapisz(); } G = null; czuwaj(); [660, 880, 1180].forEach((h, i) => pik(h, 250, i * .16));
+  const co = G.co, n = Object.keys(G.zrob).length, g = ja(); clearInterval(zegar); if (g) { g.przerwany = null; zapisz(); } G = null; czuwaj(); [659, 784, 1047, 1319].forEach((h, i) => pik(h, 500, .35 + i * .14));
   const roz = co.t === 'obwod', gra = co.t === 'rozg';
   pokazBox('cale', `<div class="okno">${scena({ id: 'pajacyki', k: 'Radość' }, 1)}<h2>${gra ? 'Mięśnie rozgrzane!' : 'Brawo, zrobione!'}</h2><p>${gra ? 'Czas na ćwiczenia.' : n ? `${n} ${odmiana(n, 'ćwiczenie zaliczone', 'ćwiczenia zaliczone', 'ćwiczeń zaliczonych')} w tej sesji.` : 'Następnym razem spróbuj wytrzymać chociaż 5 sekund ćwiczenia, żeby je zaliczyć.'}</p>${zostaloDzis()}${!g && n ? '<p>Załóż profil, żeby następnym razem zapisać gwiazdki.</p>' : ''}<div class="rzad">${gra ? '<button class="btn" id="dalej">Zacznij ćwiczenia</button>' : roz ? '<button class="btn" id="dalej">Teraz rozciąganie</button>' : ''}<button class="btn ${gra || roz ? 'cichy' : ''}" id="ok">Wróć do planu</button></div></div>`);
   podepnij(); if ($('#dalej')) $('#dalej').onclick = () => zacznij(gra ? { t: 'obwod', id: co.id } : { t: 'rozc', id: 'rozciaganie' }); $('#ok').onclick = zamknij; $('#ok').focus();
@@ -197,7 +202,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { if 
 addEventListener('storage', e => { if (e.key === KLUCZ) odswiez(); });
 
 /* Widoki */
-const portret = l => `<svg viewBox="72 12 56 56" aria-hidden="true">${figurka('mlynki', 0, l)}</svg>`;
+const portret = awatar;
+const karta = (n, l, gw) => `<span class="karta">${gw ? `<span class="gwk" role="img" aria-label="${gw} ${odmiana(gw, 'gwiazdka', 'gwiazdki', 'gwiazdek')}">${ik('gw')}${gw}</span>` : ''}${portret(l)}<b>${esc(n.trim()) || 'Twoja ksywka'}</b></span>`;
 const obrazek = id => `<img src="mini/${id}.webp" width="360" height="315" alt="" loading="lazy">`;
 const mini = (id, ok) => `<span class="mini">${obrazek(id)}${ok ? ik('ok', 'ok') : ''}</span>`;
 const wiersz = (c, T) => `<a class="poz" href="#cw-${c.id}">${mini(c.id, dzien().cw.includes(c.id))}<span>${c.partia ? `<small>${c.partia}</small>` : ''}<b>${c.nazwa}</b></span><span data-l="Czas">${c.czas}</span>${c.przerwa ? `<span data-l="Przerwa">${c.przerwa}</span>` : ''}<span data-l="">${c.tip}</span></a>`;
@@ -253,7 +259,7 @@ const W = {
     <div class="rzad">${link({ t: 'cw', id: c.id }, 'Wszystkie serie po kolei')}${ja() ? `<button class="btn cichy" id="zrob">${ok ? ZROB : 'Oznacz jako zrobione'}</button>` : ''}</div><p class="uwaga">Lepiej skończyć 5 sekund wcześniej z dobrą postawą niż ćwiczyć z krzywymi plecami.</p></div></div></div></div>
     <div class="w sek"><div class="pn">${i ? `<a class="btn cichy maly" href="#cw-${T.cw[i - 1].id}"><small>Poprzednie</small>${T.cw[i - 1].k}</a>` : '<span></span>'}${po ? `<a class="btn cichy maly" href="#cw-${po.id}"><small>Następne</small>${po.k}</a>` : ''}</div></div></div>`;
   },
-  stoper() { return `<div class="stoper"><h1>Stoper</h1><fieldset class="wyb"><legend hidden>Tryb</legend>${[[0, 'Mierz czas w górę'], [20, '20 s'], [25, '25 s'], [30, '30 s'], [60, '60 s'], [75, '75 s'], [90, '90 s']].map(([v, t]) => `<label><input type="radio" name="st" value="${v}" ${ST.cel === v ? 'checked' : ''}>${t}</label>`).join('')}</fieldset><div class="stl"><button class="btn cichy" id="stM" aria-label="Odejmij 5 sekund">−5 s</button><div class="num" id="st" role="timer">0</div><button class="btn cichy" id="stP" aria-label="Dodaj 5 sekund">+5 s</button></div><div class="rzad"><button class="btn" id="stStart">Start</button><button class="btn cichy" id="stZero">Wyzeruj</button></div></div>`; },
+  stoper() { return `<div class="stoper"><div class="fala" aria-hidden="true"></div><h1>Stoper</h1><fieldset class="wyb"><legend hidden>Tryb</legend>${[[0, 'Mierz czas w górę'], [20, '20 s'], [25, '25 s'], [30, '30 s'], [60, '60 s'], [75, '75 s'], [90, '90 s']].map(([v, t]) => `<label><input type="radio" name="st" value="${v}" ${ST.cel === v ? 'checked' : ''}>${t}</label>`).join('')}</fieldset><div class="stl"><button class="btn cichy" id="stM" aria-label="Odejmij 5 sekund">−5 s</button><div class="num" id="st" role="timer">0</div><button class="btn cichy" id="stP" aria-label="Dodaj 5 sekund">+5 s</button></div><div class="tor"><i></i>${ik('pilka')}</div><div class="rzad"><button class="btn" id="stStart">Start</button><button class="btn cichy" id="stZero">Wyzeruj</button></div></div>`; },
   postepy() {
     const g = ja(); if (!g) return `<div class="w sek"><h1>Postępy</h1><p>Załóż profil, a tutaj zobaczysz swoje gwiazdki, odznaki i kalendarz treningów.</p><div><a class="btn" href="#profil">Załóż profil</a></div></div>`;
     const s = staty(g);
@@ -281,11 +287,12 @@ const W = {
   },
   profil() {
     const g = ja();
-    if (!g && pamiec.gracze.length && !nowy) return `<div class="w sek"><h1>Kto dzisiaj trenuje?</h1><div class="osoby">${pamiec.gracze.map(x => `<button class="osoba" data-kto="${x.id}">${portret(x.look)}${esc(x.nick)}</button>`).join('')}</div><div class="rzad"><button class="btn" id="nowy">Nowy profil</button></div>${wczyt}</div>`;
+    if (!g && pamiec.gracze.length && !nowy) return `<div class="w sek"><h1>Kto dzisiaj trenuje?</h1><div class="osoby">${pamiec.gracze.map(x => `<button class="osoba" data-kto="${x.id}">${karta(x.nick, x.look, staty(x).gw)}</button>`).join('')}</div><div class="rzad"><button class="btn" id="nowy">Nowy profil</button></div>${wczyt}</div>`;
     const e = g || {}; szkic ||= { nick: e.nick || '', look: { ...(e.look || DOMYSLNY) } };
-    const kol = (k, t, n) => `<fieldset class="wyb"><legend>${t}</legend>${WYGLAD[k].map((v, i) => `<label class="${n ? '' : 'kol'}" style="--k:${n ? '' : v}"><input type="radio" name="${k}" value="${i}" ${szkic.look[k] === i ? 'checked' : ''} aria-label="${n ? n[i] : `${t} ${i + 1}`}">${n ? n[i] : ''}</label>`).join('')}</fieldset>`;
-    return `<form class="w" id="fp"><div class="forma"><div class="scena" style="background:var(--b4)" id="podglad">${portret(szkic.look)}</div><div class="pola"><h1>${g ? 'Twój profil' : 'Załóż profil'}</h1><label class="pole">Ksywka<input type="text" id="nick" maxlength="14" autocomplete="off" value="${esc(szkic.nick)}"></label><p class="uwaga">Wymyśl ksywkę. Nie wpisuj nazwiska, adresu ani numeru telefonu.</p><p class="blad" id="blad" role="alert"></p>
-    ${kol('koszulka', 'Koszulka')}${kol('wlosy', 'Fryzura', ['Krótkie', 'Kucyk', 'Loki', 'Czapka'])}${kol('kolor', 'Kolor włosów')}${kol('skora', 'Kolor skóry')}<div class="rzad"><button class="btn">${g ? 'Zapisz zmiany' : 'Gotowe'}</button>${g ? '<button type="button" class="btn cichy" id="wyl">Zmień gracza</button>' : pamiec.gracze.length ? '<button type="button" class="btn cichy" id="anuluj">Wróć</button>' : ''}</div></div></div></form>
+    const kol = (k, t) => `<fieldset class="wyb"><legend>${t}</legend>${WYGLAD[k].map((v, i) => `<label class="kol" style="--k:${v}"><input type="radio" name="${k}" value="${i}" ${szkic.look[k] === i ? 'checked' : ''} aria-label="${t} ${i + 1}">${ik('ok')}</label>`).join('')}</fieldset>`;
+    const fryz = `<fieldset class="wyb fryz"><legend>Fryzura</legend>${['Krótkie', 'Kucyk', 'Loki', 'Czapka'].map((v, i) => `<label><input type="radio" name="wlosy" value="${i}" ${szkic.look.wlosy === i ? 'checked' : ''}><span data-fryz="${i}">${portret({ ...szkic.look, wlosy: i })}</span>${v}</label>`).join('')}</fieldset>`;
+    return `<form class="w" id="fp"><h1>${g ? 'Twój profil' : 'Załóż profil'}</h1><div class="forma"><div id="podglad">${karta(szkic.nick, szkic.look, staty(g).gw)}</div><div class="pola"><label class="pole">Ksywka<input type="text" id="nick" maxlength="14" autocomplete="off" placeholder="Np. Błyskawica" value="${esc(szkic.nick)}"></label><p class="uwaga">Wymyśl ksywkę. Nie wpisuj nazwiska, adresu ani numeru telefonu.</p><p class="blad" id="blad" role="alert"></p>
+    ${kol('koszulka', 'Koszulka')}${fryz}${kol('kolor', 'Kolor włosów')}${kol('skora', 'Kolor skóry')}<div class="rzad"><button class="btn">${g ? 'Zapisz zmiany' : 'Gotowe'}</button>${g ? '<button type="button" class="btn cichy" id="wyl">Zmień gracza</button>' : pamiec.gracze.length ? '<button type="button" class="btn cichy" id="anuluj">Wróć</button>' : ''}</div></div></div></form>
     <div class="w sek">${g ? `<h2>Przenieś postępy na inne urządzenie</h2><p class="uwaga">Profil jest zapisany tylko w tej przeglądarce. Skopiuj kod i wklej go na drugim telefonie albo komputerze. Zachowaj go też na wypadek wyczyszczenia przeglądarki.</p><p class="uwaga"><b>iPhone:</b> po dodaniu strony do ekranu początkowego ikona ma osobny zapis. Najpierw skopiuj kod, potem otwórz stronę z ikony i wklej go w „Mam kod z innego urządzenia”.</p><label class="pole">Twój kod<textarea id="kod" readonly>${koduj(g)}</textarea></label><div class="rzad"><button class="btn maly" id="kopiuj">Kopiuj kod</button><button class="btn cichy maly" id="usun">Usuń profil z tego urządzenia</button></div><p id="info" role="status"></p>` : wczyt}</div>`;
   }
 };
@@ -314,7 +321,7 @@ function stCwicz(c) {
   Object.assign(ST, { cw: c.id, ile: 0, n: (c.T.serie ? wariant(c.T.serie, c.T) : 2) * (c.strony?.length || 1), przerwa: false, info: '' }); stNastaw(zalecany(c)); stRys();
 }
 function stKoniec() {
-  const c = CW[ST.cw]; ST.idzie = false; czuwaj(); pik(1180, 500); ST.info = '';
+  const c = CW[ST.cw]; ST.idzie = false; czuwaj(); final(); ST.info = '';
   if (c && !ST.przerwa) { ST.ile = Math.min(ST.n, ST.ile + 1); if (ST.ile === ST.n) { ST.info = 'Wszystkie serie zrobione, brawo!'; zalicz('cw', c.id); const b = $('#zrob'); if (b && hasz() === 'cw-' + c.id) b.innerHTML = ZROB; } }
   else ST.info = ST.przerwa ? 'Koniec przerwy, ćwicz dalej!' : 'Koniec czasu!';
   ST.przerwa = false; stNastaw(c ? zalecany(c) : ST.cel);
@@ -326,7 +333,7 @@ function stStart() {
 function stRys() {
   let t = stCzas(); const c = CW[ST.cw];
   if (ST.cel && ST.idzie) {
-    const s = Math.ceil(ST.cel - t); if (s !== ST.last && s <= 3 && s > 0) pik(520); ST.last = s;
+    const s = Math.ceil(ST.cel - t); if (s !== ST.last && s <= 5 && s > 0) odlicz(s); ST.last = s;
     if (c?.pol && !ST.przerwa && !ST.pol && t >= ST.cel / 2) { ST.pol = true; ST.info = 'Zmiana strony!'; pik(660, 250); mow('Zmiana strony'); }
     if (t >= ST.cel) { stKoniec(); t = 0; }
   }
@@ -338,9 +345,10 @@ function stRys() {
   const r = c?.T.przerwa; $('#pPrz').hidden = !r || ST.idzie; w('#pPrz', `Przerwa ${r || ''} s`);
   w('#pInfo', ST.info || (ST.przerwa ? 'Przerwa' : c ? `${c.k}: ${c.T.nr === 3 ? 'runda' : 'seria'} ${Math.min(ST.ile + 1, ST.n)} z ${ST.n}` : ST.cel ? 'Stoper' : 'Mierzę czas'));
   const kr = c ? Array.from({ length: ST.n }, (_, i) => `<i class="${i < ST.ile ? 'ma' : ''}"></i>`).join('') : ''; if ($('#pIle').innerHTML !== kr) $('#pIle').innerHTML = kr;
-  $('#pTor').style.width = ST.cel ? t / ST.cel * 100 + '%' : 0; for (const b of ['#pM', '#pP']) $(b).disabled = ST.idzie || !ST.cel;
+  const kon = !!ST.cel && ST.idzie && ST.cel - t <= 5; for (const e of [P, $('.stoper')]) if (e) { e.style.setProperty('--p', ST.cel ? t / ST.cel : t % 60 / 60); e.classList.toggle('koncowka', kon); }
+  for (const b of ['#pM', '#pP']) $(b).disabled = ST.idzie || !ST.cel;
 }
-$('#pasek').innerHTML = `<div class="ptor"><i id="pTor"></i></div><div class="w"><div class="pop"><b id="pInfo" role="status"></b><span id="pIle" aria-hidden="true"></span><button class="btn cichy maly" id="pPrz"></button></div><div class="pst"><button id="pM" class="kolko" aria-label="Odejmij 5 sekund">−5</button><a href="#stoper" id="pT" class="num" role="timer" aria-label="Czas, otwórz duży stoper"></a><button id="pP" class="kolko" aria-label="Dodaj 5 sekund">+5</button></div><div class="pst"><button class="btn maly" id="pStart"></button><button class="btn cichy maly" id="pZero">Zeruj</button></div></div>`;
+$('#pasek').innerHTML = `<div class="tor ptor"><i></i>${ik('pilka')}</div><div class="w"><div class="pop"><b id="pInfo" role="status"></b><span id="pIle" aria-hidden="true"></span><button class="btn cichy maly" id="pPrz"></button></div><div class="pst"><button id="pM" class="kolko" aria-label="Odejmij 5 sekund">−5</button><a href="#stoper" id="pT" class="num" role="timer" aria-label="Czas, otwórz duży stoper"></a><button id="pP" class="kolko" aria-label="Dodaj 5 sekund">+5</button></div><div class="pst"><button class="btn maly" id="pStart"></button><button class="btn cichy maly" id="pZero">Zeruj</button></div></div>`;
 new ResizeObserver(() => document.documentElement.style.setProperty('--pas', $('#pasek').offsetHeight + 'px')).observe($('#pasek'));
 setInterval(() => ST.idzie && stRys(), 60);
 $('#rady').innerHTML = `<h2>Wskazówki organizacyjne i techniczne</h2><ul>${WSKAZOWKI.map(([a, b]) => `<li><b>${a}</b>${b[0].toUpperCase() + b.slice(1)}</li>`).join('')}</ul>`;
@@ -356,7 +364,7 @@ function wstecz() {
 }
 function gora(h) {
   const g = ja();
-  $('#gora').innerHTML = `<div class="w">${h === 'plan' ? '' : `<button class="ikona" id="wstecz" aria-label="Wstecz">${ik('wstecz')}</button>`}<a class="ikona" href="#plan" aria-label="Strona startowa" ${h === 'plan' ? 'aria-current="page"' : ''}>${ik('dom')}</a><b><a href="#plan">${ik('pilka')}Krakus</a></b><nav>${[['plan', 'Plan'], ['stoper', 'Stoper'], ['kalendarz', 'Kalendarz'], ['postepy', 'Postępy']].map(([i, t]) => `<a href="#${i}" ${h === i ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav><a class="ja" href="#profil"><span>${g ? esc(g.nick) : 'Zaloguj'}</span><i>${g ? portret(g.look) : ''}</i></a></div>`;
+  $('#gora').innerHTML = `<div class="w">${h === 'plan' ? '' : `<button class="ikona" id="wstecz" aria-label="Wstecz">${ik('wstecz')}</button>`}<a class="ikona" href="#plan" aria-label="Strona startowa" ${h === 'plan' ? 'aria-current="page"' : ''}>${ik('dom')}</a><b><a href="#plan">${ik('pilka')}Krakus</a></b><nav>${[['plan', 'Plan'], ['stoper', 'Stoper'], ['kalendarz', 'Kalendarz'], ['postepy', 'Postępy']].map(([i, t]) => `<a href="#${i}" ${h === i ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav><a class="ja" href="#profil"><span>${g ? esc(g.nick) : 'Zaloguj'}</span><i ${g ? '' : 'class="nikt"'}>${portret(g ? g.look : DOMYSLNY)}</i></a></div>`;
 }
 let bylo = null;
 function rysuj(cofa) {
@@ -428,8 +436,9 @@ document.addEventListener('input', e => {
   if (t.dataset.klub) { const g = ja(), i = +t.dataset.klub; g.klub = (g.klub || []).filter(x => x !== i); if (t.checked) g.klub.push(i); zapisz(); rysuj(); $(`[data-klub="${i}"]`).focus({ preventScroll: true }); return; }
   if (t.name === 'ileT') { KAL.ile = +t.value; return; }
   if (t.dataset.tempo) { mojeTempo()[t.dataset.tempo] = +t.value; zapisz(); rysuj(); $(`[data-tempo][value="${t.value}"]`)?.focus(); }
-  if (szkic && t.id === 'nick') szkic.nick = t.value;
-  if (szkic && t.name in WYGLAD) { szkic.look[t.name] = +t.value; $('#podglad').innerHTML = portret(szkic.look); }
+  const pokaz = () => { $('#podglad').innerHTML = karta(szkic.nick, szkic.look, staty(ja()).gw); };
+  if (szkic && t.id === 'nick') { szkic.nick = t.value; pokaz(); }
+  if (szkic && t.name in WYGLAD) { szkic.look[t.name] = +t.value; pokaz(); if (t.name !== 'wlosy') document.querySelectorAll('[data-fryz]').forEach(e => e.innerHTML = portret({ ...szkic.look, wlosy: +e.dataset.fryz })); }
 });
 document.addEventListener('submit', e => {
   e.preventDefault(); const n = szkic.nick.trim(); if (!n) { $('#blad').textContent = 'Wpisz ksywkę.'; return $('#nick').focus(); }
