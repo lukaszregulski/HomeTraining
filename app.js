@@ -351,6 +351,7 @@ function stRys() {
 $('#pasek').innerHTML = `<div class="tor ptor"><i></i>${ik('pilka')}</div><div class="w"><div class="pop"><b id="pInfo" role="status"></b><span id="pIle" aria-hidden="true"></span><button class="btn cichy maly" id="pPrz"></button></div><div class="pst"><button id="pM" class="kolko" aria-label="Odejmij 5 sekund">−5</button><a href="#stoper" id="pT" class="num" aria-label="Czas, otwórz duży stoper"></a><button id="pP" class="kolko" aria-label="Dodaj 5 sekund">+5</button></div><div class="pst"><button class="btn maly" id="pStart"></button><button class="btn cichy maly" id="pZero">Zeruj</button></div></div>`;
 new ResizeObserver(() => document.documentElement.style.setProperty('--pas', $('#pasek').offsetHeight + 'px')).observe($('#pasek'));
 setInterval(() => ST.idzie && stRys(), 60);
+window.cwiczy = () => ST.idzie || !!G && !G.pauza; // dla licznika czasu w statystyki.js
 $('#rady').innerHTML = `<h2>Wskazówki organizacyjne i techniczne</h2><ul>${WSKAZOWKI.map(([a, b]) => `<li><b>${a}</b>${b[0].toUpperCase() + b.slice(1)}</li>`).join('')}</ul>`;
 
 /* Nawigacja: każdy widok ma wpis w historii, więc systemowe „wstecz” cofa o jeden ekran, a w trakcie treningu tylko go zamyka */

@@ -1,0 +1,8 @@
+{
+  "name": "krakus-statystyki",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "vars": { "STRONA": "https://lukaszregulski.github.io" },
+  "d1_databases": [{ "binding": "DB", "database_name": "krakus-statystyki", "database_id": "00000000-0000-0000-0000-000000000000" }]
+}
