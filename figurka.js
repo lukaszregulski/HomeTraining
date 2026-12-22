@@ -103,7 +103,7 @@ const POZY = {
 const WYGLAD = {
   skora: ['#ffd9b8', '#f0b98c', '#c98a5c', '#8a5636'],
   kolor: ['#4a2c17', '#e0a63a', '#1d1a22', '#c4532a'],
-  wlosy: ['krotkie', 'kucyk', 'loki', 'czapka'],
+  wlosy: ['krotkie', 'kucyk', 'loki', 'czapka', 'jez', 'irokez', 'grzywka', 'fala'],
   koszulka: ['#1f6bff', '#ff4f3d', '#ffb800', '#12a56c', '#8b4be8']
 };
 const DOMYSLNY = { skora: 0, kolor: 0, wlosy: 0, koszulka: 1 };
@@ -147,7 +147,7 @@ function figurka(id, t = 0, look = DOMYSLNY) {
     kucyk: `<path d="M-9 -5C-20 -8 -21 4 -17 10C-15 5 -12 2 -9 1Z" fill="${hair}"/><path d="M-11.4 1C-13 -9 -6 -13.5 1 -13C8 -12.6 12 -8 ${fr ? '11.4 1C9 -4 6 -6 0 -6S-9 -4 -11.4 1' : '10.5 -4C5 -5 0 -6 -3 -7C-4 -2 -6 2 -9 5'}Z" fill="${hair}"/>`,
     loki: `<g fill="${hair}"><circle cx="-9" cy="-2" r="5"/><circle cx="-8" cy="-8" r="5.4"/><circle cx="-2" cy="-11.5" r="5.6"/><circle cx="5" cy="-10" r="5"/>${fr ? '<circle cx="9.5" cy="-4" r="4"/>' : '<circle cx="-10" cy="4" r="4"/>'}</g>`,
     czapka: `<path d="M-12 -3C-12 -16 12 -16 12 -3Z" fill="${kit}"/><rect x="-13" y="-5.5" width="26" height="5" rx="2.5" fill="#fff"/><circle cx="0" cy="-15" r="4" fill="#fff"/>`
-  }[WYGLAD.wlosy[look.wlosy]];
+  }[WYGLAD.wlosy[look.wlosy]] || '';
   const face = fr ? '<circle cx="-4" cy="1" r="1.5"/><circle cx="4" cy="1" r="1.5"/><path d="M-3.5 5.5Q0 8.5 3.5 5.5" fill="none" stroke="#18204a" stroke-width="1.4"/>'
     : '<circle cx="5.5" cy=".5" r="1.6"/><path d="M4 6Q7 7.5 9 5" fill="none" stroke="#18204a" stroke-width="1.4"/>';
   const head = `<g transform="translate(${f(J.head)}) rotate(${rot})"><path d="M0 4L0 13" stroke="${dark(skin)}" stroke-width="6"/><circle r="11" fill="${skin}"/>${fr ? '' : `<circle cx="-3.5" cy="2" r="2.4" fill="${dark(skin)}"/>`}${wl}<g fill="#18204a">${face}</g></g>`;

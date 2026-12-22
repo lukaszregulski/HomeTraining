@@ -1,6 +1,6 @@
 // Obracany zawodnik 3D: jeden wspólny ekran, który przenosi się do aktualnego miejsca [data-3d].
 const Widok3D = (() => {
-  let R, scena, kam, ster, mikser, klipy, gracz, dod, zegar, miejsce, id, akcja, biblioteka, blad = false, stoi = matchMedia('(prefers-reduced-motion: reduce)').matches, wolno = false, tasmy = [], sciany = [], duzy = false, ustaw = false;
+  let R, scena, kam, ster, mikser, klipy, gracz, dod, zegar, miejsce, id, akcja, biblioteka, stoi = matchMedia('(prefers-reduced-motion: reduce)').matches, wolno = false, tasmy = [], sciany = [], duzy = false, ustaw = false;
   const skrypt = src => new Promise((ok, zle) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = zle; document.head.append(s); });
   async function pobierz(url, postep) {
     const r = await fetch(url); if (!r.ok) throw Error(r.status); const cz = r.body.getReader(), k = []; let n = 0;
@@ -10,6 +10,7 @@ const Widok3D = (() => {
   function przygotuj() {
     return biblioteka ||= (async () => {
       const opis = t => { const e = miejsce && miejsce.querySelector('.stan3d'); if (e) e.textContent = t; };
+      if (!document.createElement('canvas').getContext('webgl2')) throw Error('webgl');
       opis('Ładuję zawodnika 3D');
       const [, dane] = await Promise.all([skrypt('lib/three-0.187.0.min.js'), pobierz(PLIK3D, n => opis(`Ładuję zawodnika 3D: ${(n / 1e6).toFixed(1).replace('.', ',')} MB`))]);
       R = new T3.WebGLRenderer({ antialias: true, alpha: true }); R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.shadowMap.enabled = true; R.shadowMap.type = T3.PCFShadowMap;
@@ -85,17 +86,20 @@ const Widok3D = (() => {
   document.addEventListener('click', e => {
     if (e.target.classList.contains('gora3d')) return mniejszy();
     const et = e.target.closest('.etap'); if (et && miejsce && R) { ustaw = et.dataset.etap === '0'; if (ustaw) { mikser.setTime(0); } else stoi = false; return stan(); }
-    const b = e.target.closest('[data-w],[data-klip]'); if (!b || !R || !miejsce?.contains(b)) return; const w = b.dataset.w;
+    const b = e.target.closest('[data-w],[data-klip]');
+    if (b?.dataset.klip && miejsce?.contains(b) && miejsce.classList.contains('obraz')) { miejsce.querySelector('.ekran img').src = `mini/${b.dataset.klip}.webp`; miejsce.querySelectorAll('[data-klip]').forEach(k => k.setAttribute('aria-pressed', k === b)); return; }
+    if (!b || !R || !miejsce?.contains(b)) return; const w = b.dataset.w;
     if (b.dataset.klip) pokaz(b.dataset.klip); else if (w === 'duze') duzy ? mniejszy() : wiekszy(); else if (w === 'stop') { if (ustaw) { ustaw = false; stoi = false; } else stoi = !stoi; } else if (w === 'wolno') wolno = !wolno; else kamera(w); stan();
   });
   return {
     mniejszy, jestDuzy: () => duzy,
     // W pozycjach leżących „przód” i „tył” to widok od głowy albo od stóp
     strony: i => !lezy(i) ? ['Przód', 'Tył'] : nogami(i) ? ['Od stóp', 'Od głowy'] : ['Od głowy', 'Od stóp'],
-    ma: i => !blad && typeof MODEL3D === 'object' && Object.hasOwn(MODEL3D, i),
+    ma: i => typeof MODEL3D === 'object' && Object.hasOwn(MODEL3D, i),
     podepnij(m) {
       miejsce = m; if (!m) return mniejszy(); ustaw = 'stoj' in m.dataset; m.classList.toggle('duze', duzy); const chce = m.dataset['3d'];
-      przygotuj().then(() => { if (miejsce === m && m.isConnected) { if (!klipy[chce]) throw Error('brak klipu ' + chce); pokaz(chce); } }).catch(e => { console.warn('3D', e); if (!R || !klipy) blad = true; if (m.isConnected) { m.querySelector('.stan3d').textContent = 'Widok 3D nie działa w tej przeglądarce, więc pokazuję obrazek.'; m.classList.remove('gotowe'); } });
+      przygotuj().then(() => { if (miejsce === m && m.isConnected) { if (!klipy[chce]) throw Error('brak klipu ' + chce); pokaz(chce); } }).catch(e => { console.warn('3D', e); const nigdy = e.message === 'webgl'; if (!nigdy && !klipy) { R?.dispose(); R = null; biblioteka = null; } /* następne ćwiczenie spróbuje pobrać jeszcze raz */
+        if (m.isConnected) { m.querySelector('.stan3d').textContent = nigdy ? 'Ta przeglądarka nie pokazuje 3D, więc masz tu obrazek.' : 'Nie udało się pobrać zawodnika 3D. Sprawdź internet i otwórz ćwiczenie jeszcze raz.'; m.classList.remove('gotowe'); m.classList.add('obraz'); } });
     }
   };
 })();
