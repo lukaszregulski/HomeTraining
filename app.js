@@ -2,7 +2,7 @@
 const $ = (s, r = document) => r.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const RUCH = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 const CW = {}; for (const T of [...TRENINGI, ROZCIAGANIE]) for (const c of T.cw) CW[c.id] = { ...c, T };
-const IK = { wstecz: '<path d="M14 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>', dom: '<path d="M12 3L2.5 11.5H5V21h5v-6h4v6h5v-9.500h2.500z" fill="currentColor"/>', play: '<path d="M7 4v16l13-8z" fill="currentColor"/>', ok: '<path d="M4 12l6 6L20 6" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
+const IK = { wstecz: '<path d="M14 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>', dom: '<path d="M12 3L2.5 11.5H5V21h5v-6h4v6h5v-9.500h2.500z" fill="currentColor"/>', duze: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>', strz: '<path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>', play: '<path d="M7 4v16l13-8z" fill="currentColor"/>', ok: '<path d="M4 12l6 6L20 6" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
   pilka: '<circle cx="12" cy="12" r="10.5" fill="#fff" stroke="#14204f"/><path d="M12 7l4.7 3.4-1.8 5.6H9.1L7.3 10.4zM12 7V2M16.7 10.4l5-1.6M14.9 16l3 4M9.1 16l-3 4M7.3 10.4l-5-1.6" fill="#14204f" stroke="#14204f" stroke-width="1.3"/>' };
 const ik = (n, c = '') => `<svg viewBox="0 0 24 24" class="${c}" aria-hidden="true">${IK[n]}</svg>`;
 const odmiana = (n, a, b, c) => n === 1 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? b : c;
@@ -11,6 +11,7 @@ const odmiana = (n, a, b, c) => n === 1 ? a : n % 10 > 1 && n % 10 < 5 && (n % 1
 const KLUCZ = 'trening-domowy-1';
 let pamiec = { gracze: [], kto: null, dzwiek: true, tempo: {} }, trwale = true;
 try { const z = JSON.parse(localStorage.getItem(KLUCZ)); if (z && Array.isArray(z.gracze)) pamiec = { ...pamiec, ...z }; } catch { trwale = false; }
+try { navigator.storage?.persist?.().catch(() => {}); } catch {}
 const zapisz = () => { try { localStorage.setItem(KLUCZ, JSON.stringify(pamiec)); trwale = true; } catch { trwale = false; } };
 const ja = () => pamiec.gracze.find(g => g.id === pamiec.kto), look = () => ja()?.look || DOMYSLNY;
 const data = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -18,6 +19,8 @@ const dzien = d => ja()?.dni[d || data()] || { cw: [], tr: [] };
 function zalicz(rodzaj, id) {
   const g = ja(); if (!g) return; const d = g.dni[data()] ||= { cw: [], tr: [] };
   if (!d[rodzaj].includes(id)) { d[rodzaj].push(id); zapisz(); }
+  // Wszystkie ćwiczenia z bloku zrobione jednego dnia, nawet po kolei, to cały trening
+  const T = rodzaj === 'cw' && CW[id].T; if (T && T.cw.every(c => d.cw.includes(c.id))) zalicz('tr', T.id);
 }
 function staty(g) {
   const s = { gw: 0, tren: 0, rozc: 0, ile: {}, rozne: 0 }, r = new Set();
@@ -32,17 +35,56 @@ function wTygodniu() {
   for (let i = 0; i < 7; i++) { if (dzien(data(d)).tr.some(t => t !== 'rozciaganie')) n++; d.setDate(d.getDate() + 1); }
   return n;
 }
+
+/* Kalendarz: g.plan = { data: [id bloku] }, g.klub = dni tygodnia z treningiem w klubie (0 = poniedziałek) */
+const BL = Object.fromEntries([...TRENINGI, ROZCIAGANIE].map(T => [T.id, T])), nazwaBl = id => BL[id].nr ? `Trening ${BL[id].nr}` : 'Rozciąganie';
+const zDaty = s => new Date(+s.slice(0, 4), s.slice(5, 7) - 1, +s.slice(8, 10)), za = (s, n) => { const d = zDaty(s); d.setDate(d.getDate() + n); return data(d); }, dzTyg = s => (zDaty(s).getDay() + 6) % 7;
+const limit = () => { const d = new Date(), k = new Date(d.getFullYear(), d.getMonth() + 4, 0); return data(new Date(d.getFullYear(), d.getMonth() + 3, Math.min(d.getDate(), k.getDate()))); };
+const opisDnia = s => s === data() ? 'dzisiaj' : s === za(data(), 1) ? 'jutro' : s === za(data(), -1) ? 'wczoraj' : zDaty(s).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' });
+const planDnia = s => ja()?.plan?.[s] || [], zrobione = (s, id) => dzien(s).tr.includes(id), wZakresie = s => s >= data() && s <= limit();
+function wPlan(s, id) { const g = ja(); if (!g || !wZakresie(s)) return false; const l = (g.plan ||= {})[s] ||= []; if (!l.includes(id)) l.push(id); zapisz(); return true; }
+function zPlanu(s, id) { const g = ja(), l = planDnia(s).filter(x => x !== id); if (l.length) g.plan[s] = l; else if (g.plan) delete g.plan[s]; zapisz(); }
+function odhacz(s, id, tak) { const g = ja(); if (s > data()) return; const d = g.dni[s] ||= { cw: [], tr: [] }; d.tr = d.tr.filter(x => x !== id); if (tak) d.tr.push(id); if (!d.tr.length && !d.cw.length) delete g.dni[s]; zapisz(); }
+const reszta = (id, s = data()) => zrobione(s, id) ? [] : BL[id].cw.filter(c => !dzien(s).cw.includes(c.id));
+const zalegle = () => Object.keys(ja()?.plan || {}).filter(s => s < data() && s >= za(data(), -14)).sort().flatMap(s => planDnia(s).filter(id => !zrobione(s, id)).map(id => [s, id]));
+const dniSort = () => Object.keys(ja()?.dni || {}).sort();
+function kolejny(id) { // następny trening w kolejce 1, 2, 3
+  if (!id) for (const s of dniSort()) for (const t of ja().dni[s].tr) if (BL[t].nr) id = t;
+  return 'trening-' + (id ? BL[id].nr % 3 + 1 : 1);
+}
+function dniTreningu(klub) { // do 3 dni bez klubu, możliwie daleko od siebie
+  const w = [0, 1, 2, 3, 4, 5, 6].filter(d => !klub.includes(d)); let naj = [], pkt = -1;
+  for (let m = 1; m < 128; m++) {
+    const z = w.filter(d => m >> d & 1); if (!z.length || z.length > 3) continue;
+    const przerwa = z.length > 1 ? Math.min(...z.map((d, i) => (z[(i + 1) % z.length] - d + 7) % 7)) : 7, p = (przerwa >= 2 ? 100 : 0) + z.length * 10 + Math.min(przerwa, 3) - z.reduce((a, b) => a + b, 0) / 100;
+    if (p > pkt) { pkt = p; naj = z; }
+  }
+  return naj;
+}
+function ulozPlan(tyg) {
+  const g = ja(), dni = dniTreningu(g.klub || []), kon = [za(data(), tyg * 7 - 1), limit()].sort()[0]; let ile = 0, ost;
+  for (const s of dniSort()) for (const t of g.dni[s].tr) if (BL[t].nr) ost = t;
+  for (let s = data(); s <= kon; s = za(s, 1)) {
+    const ma = planDnia(s).filter(i => BL[i].nr).pop(); if (ma) { ost = ma; continue; }
+    if (!dni.includes(dzTyg(s)) || dzien(s).tr.some(t => BL[t].nr)) continue;
+    const pn = za(s, -dzTyg(s)); let wTyg = 0; for (let i = 0; i < 7; i++) { const x = za(pn, i); if (planDnia(x).some(t => BL[t].nr) || dzien(x).tr.some(t => BL[t].nr)) wTyg++; }
+    const obok = [za(s, -1), za(s, 1)].some(x => planDnia(x).some(t => BL[t].nr) || dzien(x).tr.some(t => BL[t].nr)); if (wTyg >= 3 || obok) continue;
+    ost = kolejny(ost); wPlan(s, ost); ile++;
+  }
+  return ile;
+}
 const tempo = T => pamiec.tempo[T.id] || 0, wariant = (l, T) => l[Math.min(tempo(T), l.length - 1)];
 const maWybor = T => (T.serie?.length || 1) > 1 || T.cw.some(c => c.sek.length > 1);
 
 /* Rysunki i filmy */
 const zywy = id => `<svg viewBox="0 0 200 140" data-ruch="${id}" aria-hidden="true">${figurka(id, POZY[id].s, look())}</svg>`;
-function scena(c, bezFilmu) {
-  const f = !bezFilmu && FILMY[c.id], r = c.rys || [c.id];
-  if (Widok3D.ma(r[0])) { const wy = (d, t) => `<button type="button" data-w="${d}">${t}</button>`;
-    return `<div class="trzy" data-3d="${r[0]}"><div class="ekran">${zywy(r[0])}</div>${r.filter(Widok3D.ma).length > 1 ? `<div class="wid">${r.filter(Widok3D.ma).map(i => `<button type="button" data-klip="${i}">${i === 'czapla' ? 'Czapla' : 'Pingwin'}</button>`).join('')}</div>` : ''}<div class="wid">${wy('przod', 'Przód')}${wy('bok', 'Bok')}${wy('tyl', 'Tył')}${wy('gora', 'Z góry')}${wy('wolno', 'Wolniej')}${wy('stop', 'Zatrzymaj')}</div><p class="stan3d" role="status"></p></div>`; }
+const KLIPY = { pingwin: 'Pingwin', czapla: 'Czapla', 'robak-rece': '1. Same ręce', robak: '2. Ręce i nogi' };
+function scena(c, bezFilmu, stoj) {
+  const f = !bezFilmu && FILMY[c.id], w3 = (c.rys || []).filter(Widok3D.ma), r = w3.length ? w3 : c.rys || [c.id];
+  if (Widok3D.ma(r[0])) { const [prz, tyl] = Widok3D.strony(r[0]), wy = (d, t) => `<button type="button" data-w="${d}">${t}</button>`;
+    return `<div class="trzy" data-3d="${r[0]}" ${stoj ? 'data-stoj' : ''}><div class="gora3d"><button type="button" class="btn maly" data-w="duze">Zmniejsz</button></div><div class="ekran"><img src="mini/${c.id}.webp" alt=""><button type="button" class="ikona lupa" data-w="duze" aria-label="Powiększ">${ik('duze')}</button></div>${r.length > 1 ? `<div class="wid">${r.map(i => `<button type="button" data-klip="${i}">${KLIPY[i]}</button>`).join('')}</div>` : ''}<div class="wid">${wy('przod', prz)}${wy('bok', 'Bok')}${wy('tyl', tyl)}${wy('gora', 'Z góry')}${wy('wolno', 'Wolniej')}${wy('stop', 'Zatrzymaj')}</div><p class="stan3d" role="status"></p></div>`; }
   if (f) return `<div class="scena">${f.map(p => `<video src="filmy/${p}" autoplay loop muted playsinline controls aria-label="Film: ${esc(c.k)}"></video>`).join('')}</div>`;
-  return `<div class="scena" role="img" aria-label="Animacja: ${esc(c.nazwa || c.k)}">${r.map(i => r.length > 1 ? `<figure>${zywy(i)}${i === 'czapla' ? 'Czapla' : 'Pingwin'}</figure>` : zywy(i)).join('')}</div>`;
+  return `<div class="scena" role="img" aria-label="Animacja: ${esc(c.nazwa || c.k)}">${r.map(i => r.length > 1 ? `<figure>${zywy(i)}${KLIPY[i]}</figure>` : zywy(i)).join('')}</div>`;
 }
 if (RUCH) { let o = 0; const klatka = t => { if (t - o > 30) { o = t; for (const s of document.querySelectorAll('svg[data-ruch],g[data-ruch]')) s.innerHTML = figurka(s.dataset.ruch, t, look()); } requestAnimationFrame(klatka); }; requestAnimationFrame(klatka); }
 
@@ -58,15 +100,17 @@ function mow(t) { if (!pamiec.dzwiek) return; try { const u = new SpeechSynthesi
 function plan(co) {
   const K = [], cwicz = c => ({ f: 'praca', c: c.id, s: wariant(c.sek, CW[c.id].T), pol: c.pol });
   const rozg = T => K.push({ f: 'rozg', T: T.id, s: 300 });
-  const obwod = T => { const n = wariant(T.serie, T); for (let r = 1; r <= n; r++) T.cw.forEach((c, i) => {
+  // co.tylko = ćwiczenia, które zostały na dziś; wtedy cały trening zalicza funkcja zalicz
+  const ma = c => !co.tylko || co.tylko.includes(c.id);
+  const obwod = T => { const n = wariant(T.serie, T), L = T.cw.filter(ma); for (let r = 1; r <= n; r++) L.forEach((c, i) => {
     if (r === 1 && !i) K.push({ f: 'start', c: c.id, s: 10 });
-    K.push({ ...cwicz(c), r, n, tr: T.id }); if (i < 4) K.push({ f: 'przerwa', c: T.cw[i + 1].id, s: T.przerwa, r, n }); else if (r < n) K.push({ f: 'przerwa', c: T.cw[0].id, s: T.dluga, dl: T.po, r, n }); }); };
-  const rozc = lista => lista.forEach(c => { for (let r = 1; r <= 2; r++) for (const st of c.strony || ['']) { K.push({ f: 'start', c: c.id, s: 6, st }); K.push({ ...cwicz(c), r, n: 2, st, tr: lista.length > 1 ? 'rozciaganie' : 0 }); } });
+    K.push({ ...cwicz(c), r, n, tr: co.tylko ? 0 : T.id }); if (i < L.length - 1) K.push({ f: 'przerwa', c: L[i + 1].id, s: T.przerwa, r, n }); else if (r < n) K.push({ f: 'przerwa', c: L[0].id, s: T.dluga, dl: T.po, r, n }); }); };
+  const rozc = lista => lista.forEach(c => { for (let r = 1; r <= 2; r++) for (const st of c.strony || ['']) { K.push({ f: 'start', c: c.id, s: 6, st }); K.push({ ...cwicz(c), r, n: 2, st, tr: lista.length === 7 ? 'rozciaganie' : 0 }); } });
   const T = TRENINGI.find(t => t.id === co.id);
   if (co.t === 'rozg') rozg(T);
   else if (co.t === 'trening') { rozg(T); obwod(T); rozc(ROZCIAGANIE.cw); }
   else if (co.t === 'obwod') obwod(T);
-  else if (co.t === 'rozc') rozc(ROZCIAGANIE.cw);
+  else if (co.t === 'rozc') rozc(ROZCIAGANIE.cw.filter(ma));
   else { const c = CW[co.id]; if (c.T === ROZCIAGANIE) rozc([c]); else { const n = wariant(c.T.serie, c.T); K.push({ f: 'start', c: c.id, s: 6 }); for (let r = 1; r <= n; r++) { K.push({ ...cwicz(c), r, n }); if (r < n) K.push({ f: 'przerwa', c: c.id, s: c.T.przerwa, r, n }); } } }
   return K;
 }
@@ -85,7 +129,7 @@ function otworz(co) {
 }
 function pokazBox(kl, html) { if (box.hidden && hasz() !== 'sesja') location.hash = 'sesja'; box.className = kl; box.innerHTML = html; box.hidden = false; document.body.style.overflow = 'hidden'; for (const i of ['gora', 'widok', 'dol']) $('#' + i).inert = true; }
 const zamknij = () => hasz() === 'sesja' ? wstecz() : schowaj();
-function schowaj() { G && zapamietaj(); G = null; clearInterval(zegar); try { speechSynthesis.cancel(); } catch {} blok?.release?.().catch(() => {}); blok = null; box.hidden = true; box.innerHTML = ''; document.body.style.overflow = ''; for (const i of ['gora', 'widok', 'dol']) $('#' + i).inert = false; rysuj(); }
+function schowaj() { G && zapamietaj(); G = null; clearInterval(zegar); Widok3D.mniejszy(); try { speechSynthesis.cancel(); } catch {} blok?.release?.().catch(() => {}); blok = null; box.hidden = true; box.innerHTML = ''; document.body.style.overflow = ''; for (const i of ['gora', 'widok', 'dol']) $('#' + i).inert = false; rysuj(); }
 let zegar;
 function zacznij(co, stan) {
   G = { co, K: plan(co), i: 0, zost: 0, od: 0, pauza: false, zrob: {}, tr: {}, ...stan }; budz();
@@ -101,8 +145,8 @@ function krok(i, zost) {
   const nast = G.K.slice(G.i + 1).find(x => x.f === 'praca'), praca = k.f === 'praca' || k.f === 'rozg', kol = (T || c.T).kolor;
   const faza = k.f === 'rozg' ? 'Rozgrzewka' : k.f === 'praca' ? (k.st || 'Ćwicz!') : k.f === 'start' ? 'Przygotuj się' + (k.st ? ': ' + k.st : '') : k.dl ? `Długa przerwa po ${k.dl}` : 'Przerwa';
   pokazBox((praca ? 'praca ' : '') + kol, `<div class="gg"><span>${nazwaCo(G.co)}${k.n ? `, ${c.T.nr === 3 ? 'runda' : 'seria'} ${k.r} z ${k.n}` : ''}</span><span class="rzad"><button class="btn cichy maly" id="dz">${pamiec.dzwiek ? 'Wycisz' : 'Włącz dźwięk'}</button><button class="btn cichy maly" id="x">Zakończ</button></span></div>
-  <div class="gs"><div id="sc">${T ? scena({ id: T.kroki[0][0], k: T.kroki[0][1] }, 1) : scena(c)}</div><div class="gt"><span class="faza">${faza[0].toUpperCase() + faza.slice(1)}</span><span class="num" id="t" role="timer"></span><div class="tor"><i id="tor"></i></div>
-  <h2 id="nz">${T ? T.kroki[0][1] : (praca ? '' : 'Za chwilę: ') + esc(c.k)}</h2>${T ? `<ul class="lista">${T.kroki.map(x => `<li>${x[1]}</li>`).join('')}</ul>` : `<p class="tip">${c.tip}</p>`}${praca && nast && nast.c !== k.c ? `<p>Potem: ${esc(CW[nast.c].k)}</p>` : ''}</div></div>
+  <div class="gs"><div id="sc">${T ? scena({ id: T.kroki[0][0], k: T.kroki[0][1] }, 1) : scena(c, 0, k.f !== 'praca')}</div><div class="gt"><span class="faza">${faza[0].toUpperCase() + faza.slice(1)}</span><span class="num" id="t" role="timer"></span><div class="tor"><i id="tor"></i></div>
+  <h2 id="nz">${T ? T.kroki[0][1] : (praca ? '' : 'Za chwilę: ') + esc(c.k)}</h2>${T ? `<ul class="lista">${T.kroki.map(x => `<li>${x[1]}</li>`).join('')}</ul>` : `<p class="tip ${praca ? '' : 'ust'}">${praca ? c.tip : JAK[c.id][0]}</p>`}${praca && nast && nast.c !== k.c ? `<p>Potem: ${esc(CW[nast.c].k)}</p>` : ''}</div></div>
   <div class="gd"><button class="btn cichy" id="wst" ${G.i ? '' : 'disabled'}>Poprzednie</button><button class="btn" id="pz">Pauza</button><button class="btn cichy" id="dal">${k.f === 'praca' ? 'Kończę wcześniej' : k.f === 'rozg' ? 'Rozgrzewka gotowa' : 'Dalej'}</button></div>`);
   podepnij(); $('#x').onclick = zamknij; $('#pz').onclick = () => pauza(!G.pauza); $('#wst').onclick = () => krok(G.i - 1);
   $('#dal').onclick = () => { if (k.f === 'praca' && k.s - zostalo() >= 5) zal(k); krok(G.i + 1); };
@@ -116,7 +160,7 @@ function tik() {
   if (!G) return; const k = G.K[G.i], z = zostalo(), s = Math.ceil(z);
   $('#t').textContent = s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : s; $('#tor').style.width = (1 - z / k.s) * 100 + '%';
   if (k.f === 'rozg') { const kr = TRENINGI.find(t => t.id === k.T).kroki, n = Math.min(kr.length - 1, Math.floor((k.s - z) / k.s * kr.length));
-    if (n !== G.kr) { G.kr = n; $('#nz').textContent = kr[n][1]; $('#sc').innerHTML = scena({ id: kr[n][0], k: kr[n][1] }, 1); pik(660); mow(kr[n][1]); }
+    if (n !== G.kr) { G.kr = n; $('#nz').textContent = kr[n][1]; $('#sc').innerHTML = scena({ id: kr[n][0], k: kr[n][1] }, 1); podepnij(); pik(660); mow(kr[n][1]); }
     box.querySelectorAll('.lista li').forEach((l, i) => l.className = i === n ? 'teraz' : ''); }
   if (G.pauza) return;
   if (k.pol && !G.pol && z <= k.s / 2) { G.pol = true; pik(660, 250); $('.faza', box).textContent = 'Zmiana strony!'; mow('Zmiana strony'); }
@@ -124,42 +168,56 @@ function tik() {
   if (z <= 0) { if (k.f === 'praca') { zal(k); pik(1180, 400); } krok(G.i + 1); }
 }
 function koniec() {
+  Widok3D.mniejszy();
   const co = G.co, n = Object.keys(G.zrob).length, g = ja(); clearInterval(zegar); if (g) { g.przerwany = null; zapisz(); } G = null; [660, 880, 1180].forEach((h, i) => pik(h, 250, i * .16));
   const roz = co.t === 'obwod', gra = co.t === 'rozg';
-  pokazBox('cale', `<div class="okno">${scena({ id: 'pajacyki', k: 'Radość' }, 1)}<h2>${gra ? 'Mięśnie rozgrzane!' : 'Brawo, zrobione!'}</h2><p>${gra ? 'Czas na ćwiczenia.' : n ? `${n} ${odmiana(n, 'ćwiczenie zaliczone', 'ćwiczenia zaliczone', 'ćwiczeń zaliczonych')} w tej sesji.` : 'Następnym razem spróbuj wytrzymać chociaż 5 sekund ćwiczenia, żeby je zaliczyć.'}</p>${!g && n ? '<p>Załóż profil, żeby następnym razem zapisać gwiazdki.</p>' : ''}<div class="rzad">${gra ? '<button class="btn" id="dalej">Zacznij ćwiczenia</button>' : roz ? '<button class="btn" id="dalej">Teraz rozciąganie</button>' : ''}<button class="btn ${gra || roz ? 'cichy' : ''}" id="ok">Wróć do planu</button></div></div>`);
-  if ($('#dalej')) $('#dalej').onclick = () => zacznij(gra ? { t: 'obwod', id: co.id } : { t: 'rozc', id: 'rozciaganie' }); $('#ok').onclick = zamknij; $('#ok').focus();
+  pokazBox('cale', `<div class="okno">${scena({ id: 'pajacyki', k: 'Radość' }, 1)}<h2>${gra ? 'Mięśnie rozgrzane!' : 'Brawo, zrobione!'}</h2><p>${gra ? 'Czas na ćwiczenia.' : n ? `${n} ${odmiana(n, 'ćwiczenie zaliczone', 'ćwiczenia zaliczone', 'ćwiczeń zaliczonych')} w tej sesji.` : 'Następnym razem spróbuj wytrzymać chociaż 5 sekund ćwiczenia, żeby je zaliczyć.'}</p>${zostaloDzis()}${!g && n ? '<p>Załóż profil, żeby następnym razem zapisać gwiazdki.</p>' : ''}<div class="rzad">${gra ? '<button class="btn" id="dalej">Zacznij ćwiczenia</button>' : roz ? '<button class="btn" id="dalej">Teraz rozciąganie</button>' : ''}<button class="btn ${gra || roz ? 'cichy' : ''}" id="ok">Wróć do planu</button></div></div>`);
+  podepnij(); if ($('#dalej')) $('#dalej').onclick = () => zacznij(gra ? { t: 'obwod', id: co.id } : { t: 'rozc', id: 'rozciaganie' }); $('#ok').onclick = zamknij; $('#ok').focus();
 }
-addEventListener('keydown', e => { if (box.hidden) return; if (e.key === 'Escape') zamknij(); if (e.key === ' ' && G && e.target.tagName !== 'BUTTON') { e.preventDefault(); pauza(!G.pauza); } });
+addEventListener('keydown', e => { if (box.hidden) return; if (e.key === 'Escape' && !Widok3D.jestDuzy()) zamknij(); if (e.key === ' ' && G && e.target.tagName !== 'BUTTON') { e.preventDefault(); pauza(!G.pauza); } });
 addEventListener('pagehide', () => G && zapamietaj());
 
 /* Widoki */
-const mini = (id, ok) => `<span class="mini">${rysunek(id, look()).replace('0 0 200 140', '25 4 150 133')}${ok ? ik('ok', 'ok') : ''}</span>`;
+const portret = l => `<svg viewBox="72 12 56 56" aria-hidden="true">${figurka('mlynki', 0, l)}</svg>`;
+const obrazek = id => `<img src="mini/${id}.webp" width="360" height="315" alt="" loading="lazy">`;
+const mini = (id, ok) => `<span class="mini">${obrazek(id)}${ok ? ik('ok', 'ok') : ''}</span>`;
 const wiersz = (c, T) => `<a class="poz" href="#cw-${c.id}">${mini(c.id, dzien().cw.includes(c.id))}<span>${c.partia ? `<small>${c.partia}</small>` : ''}<b>${c.nazwa}</b></span><span data-l="Czas">${c.czas}</span>${c.przerwa ? `<span data-l="Przerwa">${c.przerwa}</span>` : ''}<span data-l="">${c.tip}</span></a>`;
-const czesc = T => `<section class="czesc ${T.kolor} ${T.nr ? '' : 'roz'}" id="s-${T.id}"><a class="tyt" href="#${T.id}"><h2>${T.nr ? `Trening ${T.nr}: ` : ''}${T.tytul}</h2><span class="go">${ik(dzien().tr.includes(T.id) ? 'ok' : 'play')}</span></a>
-  ${T.nr ? `<button class="rozg" data-graj='{"t":"rozg","id":"${T.id}"}'><b>Rozgrzewka (5 min):</b> ${T.rozgrzewka}</button>` : ''}
-  <div class="tab"><div class="poz gl"><span></span>${T.kol.filter(Boolean).map(k => `<span>${k}</span>`).join('')}</div>${T.cw.map(c => wiersz(c, T)).join('')}</div></section>`;
-const snieg = Array.from({ length: 26 }, (_, i) => `<circle cx="${70 + (i * 67) % 250}" cy="${36 + (i * 41) % 130}" r="${1.4 + i % 3}"/>`).join('');
-const pokoj = () => `<svg class="pokoj" viewBox="0 0 640 400" role="img" aria-label="Młody piłkarz ćwiczy na macie w pokoju, za oknem pada śnieg">
-  <defs><linearGradient id="n" x2="0" y2="1"><stop stop-color="#15245f"/><stop offset="1" stop-color="#5b6fd0"/></linearGradient><clipPath id="o"><rect x="64" y="32" width="262" height="170" rx="8"/></clipPath></defs>
-  <path d="M0 0H640V400H0Z" fill="#ffcf4a"/><path d="M0 306H640V400H0Z" fill="#e08a3c"/><path d="M0 306H640V314H0Z" fill="#fff3d0"/><path d="M0 340H640M0 372H640M130 314V340M420 314V340M250 340V372M560 340V372M90 372V400M380 372V400" stroke="#c97228" stroke-width="2"/>
-  <path d="M326 202L640 306H200L64 202Z" fill="#ffe08a" opacity=".55"/>
-  <g clip-path="url(#o)"><path d="M60 30H330V210H60Z" fill="url(#n)"/><circle cx="276" cy="70" r="17" fill="#fff6cf"/><path d="M60 160L96 132L132 160V210H60ZM150 168V120L170 96L190 120V168ZM214 166L250 128L290 166V210H214Z" fill="#27357f"/><path d="M84 150h10v12H84zM104 150h10v12h-10zM165 124h10v14h-10zM238 152h10v12h-10zM258 152h10v12h-10z" fill="#ffc91f"/><path d="M60 172Q120 154 190 170T330 164V210H60Z" fill="#eef4ff"/><g fill="#fff">${snieg}</g></g>
-  <path d="M64 32H326V202H64ZM195 32V202M64 112H326" fill="none" stroke="#fff" stroke-width="11"/><path d="M50 200H340V214H50Z" fill="#fff"/><path d="M50 214H340V219H50Z" fill="#dca12c"/>
-  <path d="M470 40l64 0 18 22-16 16-8-8v62h-52V70l-8 8-16-16z" fill="#2a6df4"/><path d="M490 40q12 14 24 0" fill="none" stroke="#fff" stroke-width="6"/><text x="502" y="112" text-anchor="middle" font-family="Baloo,sans-serif" font-weight="800" font-size="38" fill="#fff">11</text>
-  <path d="M548 306V214q0-10 10-10h82v102z" fill="#c4342c"/><path d="M524 306V252q0-14 15-14t15 14v18h86v36z" fill="#e8503f"/><path d="M524 306V252q0-14 15-14" fill="none" stroke="#ff8a78" stroke-width="4"/>
-  <g transform="translate(96 72) scale(2.15)" data-ruch="${hero}">${figurka(hero, POZY[hero].s, look())}</g>
-  <ellipse cx="82" cy="372" rx="36" ry="6" fill="#0a143c44"/><g transform="translate(48 304) scale(2.8)">${IK.pilka}</g></svg>`;
-const hero = ['wykroki', 'krab', 'polprzysiad', 'niedzwiedz'][new Date().getDate() % 4];
+const zwin = id => !!pamiec.zwin?.[id], BLOKI = [...TRENINGI, ROZCIAGANIE].map(T => T.id), wszystkie = () => BLOKI.every(zwin) ? 'Rozwiń wszystko' : 'Zwiń wszystko';
+const czesc = T => `<section class="czesc ${T.kolor} ${T.nr ? '' : 'roz'}" id="s-${T.id}"><div class="nagl"><a class="tyt" href="#${T.id}"><h2>${T.nr ? `Trening ${T.nr}: ` : ''}${T.tytul}</h2><span class="go">${ik(dzien().tr.includes(T.id) ? 'ok' : 'play')}</span></a><button class="zwin" data-zwin="${T.id}" aria-expanded="${!zwin(T.id)}" aria-controls="b-${T.id}" aria-label="Lista ćwiczeń: ${T.krotko}">${ik('strz')}</button></div>
+  <div class="blok" id="b-${T.id}" ${zwin(T.id) ? 'hidden' : ''}>${T.nr ? `<button class="rozg" data-graj='{"t":"rozg","id":"${T.id}"}'><b>Rozgrzewka (5 min):</b> ${T.rozgrzewka}</button>` : ''}
+  <div class="tab"><div class="poz gl"><span></span>${T.kol.filter(Boolean).map(k => `<span>${k}</span>`).join('')}</div>${T.cw.map(c => wiersz(c, T)).join('')}</div></div></section>`;
+const pokoj = '<img class="pokoj" src="tlo.webp" width="2200" height="920" alt="Młody piłkarz stoi na jednej nodze na dywanie w pokoju, za oknem pada śnieg" fetchpriority="high">';
 const link = (co, t, kl = '') => `<button class="btn ${kl}" data-graj='${JSON.stringify(co)}'>${t}</button>`;
 const wyborTempa = T => maWybor(T) ? `<fieldset class="wyb"><legend>${T.nr === 3 ? 'Ile rund dzisiaj?' : 'Jak długo dzisiaj?'}</legend>${(T.nr === 3 ? ['3 rundy', '4 rundy'] : ['Krócej', 'Dłużej']).map((t, i) => `<label><input type="radio" name="tempo" data-tempo="${T.id}" value="${i}" ${tempo(T) === i ? 'checked' : ''}>${t}</label>`).join('')}</fieldset>` : '';
+
+/* Podpowiedź na dziś */
+const startBl = (id, kl) => { const r = reszta(id), T = BL[id], cz = r.length < T.cw.length; return link({ t: cz ? (T.nr ? 'obwod' : 'rozc') : T.nr ? 'trening' : 'rozc', id, ...(cz && { tylko: r.map(c => c.id) }) }, cz ? 'Zrób resztę' : 'Zacznij', kl); };
+const naDzis = () => { const p = planDnia(data()); return [...p, ...Object.keys(BL).filter(id => !p.includes(id) && reszta(id).length && reszta(id).length < BL[id].cw.length)]; };
+function zostaloDzis() { const l = ja() ? naDzis().filter(id => !zrobione(data(), id)) : []; return l.length ? `<p><b>Na dziś zostało:</b> ${l.map(id => `${nazwaBl(id)} (${reszta(id).map(c => c.k).join(', ')})`).join('; ')}.</p>` : ''; }
+const wierszBl = (id, s, gu) => { const ok = zrobione(s, id), r = reszta(id, s), n = BL[id].cw.length; return `<li class="${BL[id].kolor} ${ok ? 'ok' : ''}"><label class="odh"><input type="checkbox" data-odhacz="${id}" data-dz="${s}" ${ok ? 'checked' : ''} ${s > data() ? 'disabled' : ''}><span class="kw">${ik('ok')}</span><span><b>${nazwaBl(id)}</b><small>${ok ? 'Zrobione!' : r.length < n ? `Zostało: ${r.map(c => c.k).join(', ')}` : s < data() ? 'Niezrobione' : BL[id].krotko === nazwaBl(id) ? '7 ćwiczeń, około 7 min' : BL[id].krotko}</small></span></label>${gu ? `<div class="rzad">${gu}</div>` : ''}</li>`; };
+function dzisiaj() {
+  if (!ja()) return ''; const t = data(), l = naDzis(), z = zalegle().slice(-2), wcz = dzien(za(t, -1)).tr.some(i => BL[i].nr), zrob = dzien().tr.some(i => BL[i].nr), id = kolejny();
+  const nast = Object.keys(ja().plan || {}).filter(s => s > t).sort()[0]; let tekst = '', gu = '';
+  if (!l.length) {
+    if (zrob) tekst = 'Dzisiejszy trening zrobiony, brawo! Jutro daj mięśniom odpocząć.';
+    else if (wTygodniu() >= 3) tekst = 'Masz już 3 treningi w tym tygodniu. Dziś odpocznij albo się porozciągaj.', gu = startBl('rozciaganie', 'maly');
+    else if (wcz) tekst = 'Wczoraj był trening, więc dziś odpocznij albo się porozciągaj.', gu = startBl('rozciaganie', 'maly');
+    else tekst = `Na dziś nic nie ma w planie. Teraz kolej na ${nazwaBl(id).toLowerCase()}: ${BL[id].krotko}.`, gu = startBl(id, 'maly') + `<button class="btn cichy maly" data-dodaj="${id}" data-dz="${t}">Wpisz do planu</button>`;
+  } else if (l.every(i => zrobione(t, i))) tekst = 'Wszystko na dziś zrobione, brawo!';
+  return `<section class="dzis"><div class="rzad"><h2>Dzisiaj</h2><a class="btn cichy maly" href="#kalendarz">Kalendarz</a></div>${tekst ? `<p>${tekst}</p>` : ''}${l.length ? `<ul class="bloki">${l.map(i => wierszBl(i, t, zrobione(t, i) ? '' : startBl(i, 'maly'))).join('')}</ul>` : ''}${gu ? `<div class="rzad">${gu}</div>` : ''}
+  ${z.length ? `<h3>Zaległe</h3><ul class="bloki">${z.map(([s, i]) => wierszBl(i, s, `<span>${opisDnia(s)}</span><button class="btn cichy maly" data-nadzis="${i}" data-dz="${s}">Przenieś na dziś</button>`)).join('')}</ul>` : ''}${nast ? `<p class="uwaga">Następne w planie: ${opisDnia(nast)}, ${planDnia(nast).map(nazwaBl).join(' i ').toLowerCase()}.</p>` : ''}</section>`;
+}
+const KAL = { m: 0, dz: null, prz: null, ile: 4, info: '' }, DNI = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'];
+
+const strz = (c, t, kl) => c ? `<a class="ikona ${kl}" href="#cw-${c.id}" aria-label="${t}: ${c.k}">${ik('wstecz')}</a>` : `<span class="ikona ${kl}"></span>`;
 
 const W = {
   plan() {
     const g = ja(), n = wTygodniu(), p = g?.przerwany?.d === data() ? g.przerwany : null;
-    return `<div class="hero"><div class="w"><div class="t"><h1>${g ? `Cześć, ${esc(g.nick)}!` : 'Trenuj w domu przez całe ferie'}</h1><p>Wybierz trening z kartki poniżej. Dotknij ćwiczenia, a zobaczysz, jak je zrobić.</p>
+    return `<div class="hero ${g ? 'zal' : ''}"><div class="w"><div class="t"><h1>${g ? `Cześć, ${esc(g.nick)}!` : 'Trenuj w domu przez całe ferie'}</h1><p>Wybierz trening z kartki poniżej. Dotknij ćwiczenia, a zobaczysz, jak je zrobić.</p>
     ${g ? `<div class="cel"><span>${[0, 1, 2].map(i => ik('pilka', 'pilka' + (i < n ? '' : ' nie'))).join('')}</span><span>${n >= 3 ? 'Cel tygodnia zdobyty! Pora na odpoczynek.' : `Treningi w tym tygodniu: ${n}. Cel to 2–3.`}</span></div>` : ''}
-    <div class="rzad">${p ? '<button class="btn" id="wznow">Dokończ: ' + nazwaCo(p.co) + '</button>' : g ? '' : '<a class="btn" href="#profil">Załóż profil</a>'}<a class="btn ${p || !g ? 'cichy' : ''}" href="#kartka" data-kartka>Zobacz plan</a></div></div>${pokoj()}</div></div>
-    <div class="w mapa" id="mapa"><div class="kartki"><article class="kartka"><div class="dok"><small>Kategoria Orlik Starszy (U-11, 10–11 lat) • Trening domowy</small><h2>Plany treningowe z ciężarem własnego ciała</h2><p>Zestaw 3 jednostek ogólnorozwojowych oraz program rozciągania po treningu.</p></div>${czesc(TRENINGI[0])}${czesc(TRENINGI[1])}</article>
+    <div class="rzad">${p ? '<button class="btn" id="wznow">Dokończ: ' + nazwaCo(p.co) + '</button>' : g ? '' : '<a class="btn" href="#profil">Załóż profil</a>'}<a class="btn ${p || !g ? 'cichy' : ''}" href="#kartka" data-kartka>Zobacz plan</a></div></div></div>${pokoj}</div>
+    <div class="w mapa" id="mapa">${dzisiaj()}<div class="rzad skok"><button class="btn cichy maly" id="zwinW">${wszystkie()}</button></div><div class="kartki"><article class="kartka"><div class="dok"><small>Kategoria Orlik Starszy (U-11, 10–11 lat) • Trening domowy</small><h2>Plany treningowe z ciężarem własnego ciała</h2><p>Zestaw 3 jednostek ogólnorozwojowych oraz program rozciągania po treningu.</p></div>${czesc(TRENINGI[0])}${czesc(TRENINGI[1])}</article>
     <article class="kartka">${czesc(TRENINGI[2])}${czesc(ROZCIAGANIE)}</article></div></div>`;
   },
   trening(T) {
@@ -170,37 +228,56 @@ const W = {
   },
   cw(c) {
     const T = c.T, i = T.cw.findIndex(x => x.id === c.id), po = T.cw[i + 1], ok = dzien().cw.includes(c.id);
-    return `<div class="${T.kolor}"><div class="pas"><div class="w"><a class="wroc" href="#${T.id}">${T.nr ? 'Trening ' + T.nr : 'Rozciąganie'}, ćwiczenie ${i + 1} z ${T.cw.length}</a><div class="dwa">${scena(c)}<div class="stos"><h1>${c.nazwa}</h1>${c.partia ? `<p><b>Rozciągasz:</b> ${c.partia}</p>` : ''}<p class="tip">${c.tip}</p><dl class="fakty"><div><dt>${T.nr === 3 ? 'Czas / Rundy' : T.nr ? 'Serie / Czas' : 'Czas / Powtórzenia'}</dt><dd>${c.czas}</dd></div>${c.przerwa ? `<div><dt>Przerwa</dt><dd>${c.przerwa}</dd></div>` : ''}</dl>
+    return `<div class="${T.kolor}" id="cwiczenie-${c.id}"><div class="pas"><div class="w"><div class="nawi"><a class="wroc" href="#${T.id}">${T.nr ? 'Trening ' + T.nr : 'Rozciąganie'}, ćwiczenie ${i + 1} z ${T.cw.length}</a>${strz(T.cw[i - 1], 'Poprzednie', 'lewo')}${strz(po, 'Następne', '')}</div><div class="dwa">${scena(c)}<div class="stos"><h1>${c.nazwa}</h1>${c.partia ? `<p><b>Rozciągasz:</b> ${c.partia}</p>` : ''}<p class="tip">${c.tip}</p><dl class="fakty"><div><dt>${T.nr === 3 ? 'Czas / Rundy' : T.nr ? 'Serie / Czas' : 'Czas / Powtórzenia'}</dt><dd>${c.czas}</dd></div>${c.przerwa ? `<div><dt>Przerwa</dt><dd>${c.przerwa}</dd></div>` : ''}</dl>
+    <ol class="jak">${['Jak się ustawić', 'Jak ćwiczyć'].map((t, i) => `<li><button type="button" class="etap" data-etap="${i}" aria-pressed="${i === 1}"><b>${i + 1}. ${t}</b><span>${JAK[c.id][i]}</span></button></li>`).join('')}</ol>
     <div class="rzad">${link({ t: 'cw', id: c.id }, 'Wszystkie serie po kolei')}${ja() ? `<button class="btn cichy" id="zrob" ${ok ? 'disabled' : ''}>${ok ? 'Zrobione dzisiaj' : 'Oznacz jako zrobione'}</button>` : ''}</div><p class="uwaga">Lepiej skończyć 5 sekund wcześniej z dobrą postawą niż ćwiczyć z krzywymi plecami.</p></div></div></div></div>
-    <div class="w sek"><div class="rzad">${i ? `<a class="btn cichy maly" href="#cw-${T.cw[i - 1].id}">Poprzednie: ${T.cw[i - 1].k}</a>` : ''}${po ? `<a class="btn cichy maly" href="#cw-${po.id}">Następne: ${po.k}</a>` : ''}</div></div></div>`;
+    <div class="w sek"><div class="pn">${i ? `<a class="btn cichy maly" href="#cw-${T.cw[i - 1].id}"><small>Poprzednie</small>${T.cw[i - 1].k}</a>` : '<span></span>'}${po ? `<a class="btn cichy maly" href="#cw-${po.id}"><small>Następne</small>${po.k}</a>` : ''}</div></div></div>`;
   },
   stoper() { return `<div class="stoper"><h1>Stoper</h1><fieldset class="wyb"><legend hidden>Tryb</legend>${[[0, 'Mierz czas w górę'], [20, '20 s'], [25, '25 s'], [30, '30 s'], [60, '60 s'], [75, '75 s'], [90, '90 s']].map(([v, t]) => `<label><input type="radio" name="st" value="${v}" ${ST.cel === v ? 'checked' : ''}>${t}</label>`).join('')}</fieldset><div class="stl"><button class="btn cichy" id="stM" aria-label="Odejmij 5 sekund">−5 s</button><div class="num" id="st" role="timer">0</div><button class="btn cichy" id="stP" aria-label="Dodaj 5 sekund">+5 s</button></div><div class="rzad"><button class="btn" id="stStart">Start</button><button class="btn cichy" id="stZero">Wyzeruj</button></div></div>`; },
   postepy() {
     const g = ja(); if (!g) return `<div class="w sek"><h1>Postępy</h1><p>Załóż profil, a tutaj zobaczysz swoje gwiazdki, odznaki i kalendarz treningów.</p><div><a class="btn" href="#profil">Załóż profil</a></div></div>`;
-    const s = staty(g), dz = new Date(), d = new Date(dz.getFullYear(), dz.getMonth() + mies, 1), r = d.getFullYear(), m = d.getMonth(), wst = (new Date(r, m, 1).getDay() + 6) % 7, ile = new Date(r, m + 1, 0).getDate();
-    return `<div class="pas c4"><div class="w stos"><h1>Postępy: ${esc(g.nick)}</h1><div class="licz"><div><span class="num">${s.gw}</span>${odmiana(s.gw, 'gwiazdka', 'gwiazdki', 'gwiazdek')}</div><div><span class="num">${s.tren}</span>${odmiana(s.tren, 'trening', 'treningi', 'treningów')}</div><div><span class="num">${wTygodniu()}</span>w tym tygodniu, cel 2–3</div></div><p>1 gwiazdka za ćwiczenie, 5 za cały trening albo rozciąganie.</p></div></div>
-    <div class="w dwa gora"><div class="sek c4"><div class="rzad mies"><button class="btn cichy maly" id="mWst">Wcześniej</button><button class="btn cichy maly" id="mDal" ${mies ? '' : 'disabled'}>Później</button></div><h2>${d.toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' }).replace(/^./, c => c.toUpperCase())}</h2><div class="kal">${['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'].map(x => `<span class="nag">${x}</span>`).join('')}${'<span class="pusty"></span>'.repeat(wst)}${Array.from({ length: ile }, (_, i) => { const x = dzien(data(new Date(r, m, i + 1))), t = x.tr.some(y => y !== 'rozciaganie'); return `<span class="${t ? 'tr' : x.cw.length ? 'jest' : ''} ${!mies && i + 1 === dz.getDate() ? 'dzis' : ''}" title="${t ? 'Trening' : x.cw.length ? 'Ćwiczenia' : ''}">${i + 1}</span>`; }).join('')}</div><p class="uwaga">Ciemne pole to dzień z całym treningiem, jasne kolorowe to dzień z pojedynczymi ćwiczeniami.</p></div>
-    <div class="sek"><h2>Odznaki</h2><div class="siatka" style="padding-block:0 24px">${ODZNAKI.map(o => { const [a, b] = o.f(s), k = Math.min(a, b); return `<div class="odz ${k >= b ? 'ma' : ''}">${rysunek(o.rys, g.look)}<h3>${o.n}</h3><span>${o.o}</span>${k >= b ? '<b>Zdobyta!</b>' : `<div class="pasek"><i style="width:${k / b * 100}%"></i></div><b>${k} z ${b}</b>`}</div>`; }).join('')}</div></div></div>`;
+    const s = staty(g);
+    return `<div class="pas c4"><div class="w stos"><h1>Postępy: ${esc(g.nick)}</h1><div class="licz"><div><span class="num">${s.gw}</span>${odmiana(s.gw, 'gwiazdka', 'gwiazdki', 'gwiazdek')}</div><div><span class="num">${s.tren}</span>${odmiana(s.tren, 'trening', 'treningi', 'treningów')}</div><div><span class="num">${wTygodniu()}</span>w tym tygodniu, cel 2–3</div></div><p>1 gwiazdka za ćwiczenie, 5 za cały trening albo rozciąganie.</p><a class="btn" href="#kalendarz">Otwórz kalendarz</a></div></div>
+    <div class="w"><div class="sek"><h2>Odznaki</h2><div class="siatka" style="padding-block:0 24px">${ODZNAKI.map(o => { const [a, b] = o.f(s), k = Math.min(a, b); return `<div class="odz ${k >= b ? 'ma' : ''}">${obrazek(o.rys)}<h3>${o.n}</h3><span>${o.o}</span>${k >= b ? '<b>Zdobyta!</b>' : `<div class="pasek"><i style="width:${k / b * 100}%"></i></div><b>${k} z ${b}</b>`}</div>`; }).join('')}</div></div></div>`;
+  },
+  kalendarz() {
+    const g = ja(); if (!g) return `<div class="w sek"><h1>Kalendarz</h1><p>Załóż profil, a zaplanujesz treningi nawet na 3 miesiące do przodu.</p><div><a class="btn" href="#profil">Załóż profil</a></div></div>`;
+    const t = data(), lim = limit(), s = KAL.dz ||= t, dz = new Date(), d = new Date(dz.getFullYear(), dz.getMonth() + KAL.m, 1), r = d.getFullYear(), m = d.getMonth(), wst = (d.getDay() + 6) % 7, ile = new Date(r, m + 1, 0).getDate(), P = KAL.prz;
+    const pole = i => { const x = data(new Date(r, m, i + 1)), l = [...new Set([...planDnia(x), ...dzien(x).tr])], wolno = P ? wZakresie(x) : x <= lim;
+      return `<button type="button" data-dzien="${x}" class="${x === t ? 'dzis' : ''} ${x === s && !P ? 'wyb1' : ''} ${(g.klub || []).includes(dzTyg(x)) ? 'klub' : ''}" ${wolno ? '' : 'disabled'} ${x === s ? 'aria-current="date"' : ''} aria-label="${i + 1} ${d.toLocaleDateString('pl-PL', { month: 'long' })}${l.length ? ': ' + l.map(b => nazwaBl(b) + (zrobione(x, b) ? ' zrobione' : ' w planie')).join(', ') : dzien(x).cw.length ? ': pojedyncze ćwiczenia' : ''}">${i + 1}<span>${l.map(b => `<i class="${BL[b].kolor} ${zrobione(x, b) ? 'zr' : ''}">${BL[b].nr || 'R'}</i>`).join('')}${!l.length && dzien(x).cw.length ? '<i class="kr"></i>' : ''}</span></button>`; };
+    const lista = [...new Set([...planDnia(s), ...dzien(s).tr])], wolne = Object.keys(BL).filter(b => !lista.includes(b)), opis = opisDnia(s);
+    return `<div class="w kalend"><div class="sek"><h1>Kalendarz</h1>${P ? `<p class="prz" role="status"><b>Dotknij dnia, na który przenieść ${nazwaBl(P.id).toLowerCase()}.</b> <button class="btn cichy maly" id="przNie">Anuluj</button></p>` : ''}
+    <div class="rzad mies"><button class="btn cichy maly" id="mWst">Wcześniej</button><h2>${d.toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' }).replace(/^./, c => c.toUpperCase())}</h2><button class="btn cichy maly" id="mDal" ${KAL.m >= 3 ? 'disabled' : ''}>Później</button></div>
+    <div class="kal">${DNI.map(x => `<span class="nag">${x}</span>`).join('')}${'<span class="pusty"></span>'.repeat(wst)}${Array.from({ length: ile }, (_, i) => pole(i)).join('')}</div>
+    <p class="leg"><span><i class="c1">1</i> w planie</span><span><i class="c1 zr">1</i> zrobione</span><span><i class="c4">R</i> rozciąganie</span></p></div>
+    <div class="sek"><h2>${opis[0].toUpperCase() + opis.slice(1)}</h2>${lista.length ? `<ul class="bloki">${lista.map(b => wierszBl(b, s, (s === t && !zrobione(s, b) ? startBl(b, 'maly') : '') + (planDnia(s).includes(b) && !zrobione(s, b) ? `<button class="btn cichy maly" data-prz="${b}">Przenieś</button><button class="btn cichy maly" data-usunpl="${b}">Usuń</button>` : ''))).join('')}</ul>` : `<p>${s < t ? 'Tego dnia nie było treningu.' : 'Nic nie jest zaplanowane.'}</p>`}
+    ${dzien(s).cw.length && !dzien(s).tr.length ? `<p class="uwaga">Zrobione ćwiczenia: ${dzien(s).cw.map(i => CW[i].k).join(', ')}.</p>` : ''}
+    ${wZakresie(s) && wolne.length ? `<div><b>Dodaj do planu</b><div class="rzad dodaj">${wolne.map(b => `<button class="btn cichy maly ${BL[b].kolor}" data-dodaj="${b}" data-dz="${s}">${nazwaBl(b)}</button>`).join('')}</div></div>` : ''}
+    <div class="uloz"><h2>Ułóż plan za mnie</h2><fieldset class="wyb"><legend>Kiedy masz trening w klubie?</legend>${DNI.map((x, i) => `<label><input type="checkbox" data-klub="${i}" ${(g.klub || []).includes(i) ? 'checked' : ''}>${x}</label>`).join('')}</fieldset>
+    <fieldset class="wyb"><legend>Na jak długo?</legend>${[[1, 'Tydzień'], [4, '4 tygodnie'], [14, '3 miesiące']].map(([v, n]) => `<label><input type="radio" name="ileT" value="${v}" ${KAL.ile === v ? 'checked' : ''}>${n}</label>`).join('')}</fieldset>
+    <p class="uwaga">Wpiszę najwyżej 3 treningi w tygodniu, w dni bez klubu i z dniem przerwy. Tego, co już masz w planie, nie zmienię.</p><div class="rzad"><button class="btn" id="uloz">Ułóż plan</button>${Object.keys(g.plan || {}).some(x => x >= t) ? '<button class="btn cichy maly" id="czysc">Wyczyść plan od dziś</button>' : ''}</div><p id="kInfo" role="status"><b>${KAL.info}</b></p></div></div></div>`;
   },
   profil() {
     const g = ja();
-    if (!g && pamiec.gracze.length && !nowy) return `<div class="w sek"><h1>Kto dzisiaj trenuje?</h1><div class="osoby">${pamiec.gracze.map(x => `<button class="osoba" data-kto="${x.id}">${rysunek('polprzysiad', x.look, 0)}${esc(x.nick)}</button>`).join('')}</div><div class="rzad"><button class="btn" id="nowy">Nowy profil</button></div>${wczyt}</div>`;
+    if (!g && pamiec.gracze.length && !nowy) return `<div class="w sek"><h1>Kto dzisiaj trenuje?</h1><div class="osoby">${pamiec.gracze.map(x => `<button class="osoba" data-kto="${x.id}">${portret(x.look)}${esc(x.nick)}</button>`).join('')}</div><div class="rzad"><button class="btn" id="nowy">Nowy profil</button></div>${wczyt}</div>`;
     const e = g || {}; szkic ||= { nick: e.nick || '', look: { ...(e.look || DOMYSLNY) } };
     const kol = (k, t, n) => `<fieldset class="wyb"><legend>${t}</legend>${WYGLAD[k].map((v, i) => `<label class="${n ? '' : 'kol'}" style="--k:${n ? '' : v}"><input type="radio" name="${k}" value="${i}" ${szkic.look[k] === i ? 'checked' : ''} aria-label="${n ? n[i] : `${t} ${i + 1}`}">${n ? n[i] : ''}</label>`).join('')}</fieldset>`;
-    return `<form class="w" id="fp"><div class="forma"><div class="scena" style="background:var(--b4)" id="podglad">${rysunek('polprzysiad', szkic.look, 0)}</div><div class="pola"><h1>${g ? 'Twój profil' : 'Załóż profil'}</h1><label class="pole">Ksywka<input type="text" id="nick" maxlength="14" autocomplete="off" value="${esc(szkic.nick)}"></label><p class="uwaga">Wymyśl ksywkę. Nie wpisuj nazwiska, adresu ani numeru telefonu.</p><p class="blad" id="blad" role="alert"></p>
+    return `<form class="w" id="fp"><div class="forma"><div class="scena" style="background:var(--b4)" id="podglad">${portret(szkic.look)}</div><div class="pola"><h1>${g ? 'Twój profil' : 'Załóż profil'}</h1><label class="pole">Ksywka<input type="text" id="nick" maxlength="14" autocomplete="off" value="${esc(szkic.nick)}"></label><p class="uwaga">Wymyśl ksywkę. Nie wpisuj nazwiska, adresu ani numeru telefonu.</p><p class="blad" id="blad" role="alert"></p>
     ${kol('koszulka', 'Koszulka')}${kol('wlosy', 'Fryzura', ['Krótkie', 'Kucyk', 'Loki', 'Czapka'])}${kol('kolor', 'Kolor włosów')}${kol('skora', 'Kolor skóry')}<div class="rzad"><button class="btn">${g ? 'Zapisz zmiany' : 'Gotowe'}</button>${g ? '<button type="button" class="btn cichy" id="wyl">Zmień gracza</button>' : pamiec.gracze.length ? '<button type="button" class="btn cichy" id="anuluj">Wróć</button>' : ''}</div></div></div></form>
     <div class="w sek">${g ? `<h2>Przenieś postępy na inne urządzenie</h2><p class="uwaga">Profil jest zapisany tylko w tej przeglądarce. Skopiuj kod i wklej go na drugim telefonie albo komputerze. Zachowaj go też na wypadek wyczyszczenia przeglądarki.</p><label class="pole">Twój kod<textarea id="kod" readonly>${koduj(g)}</textarea></label><div class="rzad"><button class="btn maly" id="kopiuj">Kopiuj kod</button><button class="btn cichy maly" id="usun">Usuń profil z tego urządzenia</button></div><p id="info" role="status"></p>` : wczyt}</div>`;
   }
 };
 const wczyt = `<h2>Mam kod z innego urządzenia</h2><label class="pole">Wklej kod<textarea id="wklej"></textarea></label><div class="rzad"><button class="btn cichy maly" id="wczytaj">Wczytaj profil</button></div><p class="blad" id="bladKod" role="alert"></p>`;
-let mies = 0, nowy = false, szkic = null;
-const koduj = g => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ v: 1, id: g.id, nick: g.nick, look: g.look, dni: g.dni }))));
+let nowy = false, szkic = null;
+const koduj = g => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ v: 1, id: g.id, nick: g.nick, look: g.look, dni: g.dni, plan: g.plan, klub: g.klub }))));
 function dekoduj(t) {
-  const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g, '')), c => c.charCodeAt(0)))), look = {}, dni = {}, TR = [...TRENINGI, ROZCIAGANIE].map(x => x.id);
+  const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g, '')), c => c.charCodeAt(0)))), look = {}, dni = {}, plan = {}, TR = [...TRENINGI, ROZCIAGANIE].map(x => x.id);
   if (o.v !== 1 || typeof o.nick !== 'string' || !o.nick.trim()) throw 0;
   for (const k in WYGLAD) look[k] = WYGLAD[k][o.look?.[k]] ? +o.look[k] : 0;
   for (const [d, x] of Object.entries(o.dni || {})) if (/^\d{4}-\d\d-\d\d$/.test(d)) dni[d] = { cw: [...new Set(x.cw)].filter(i => Object.hasOwn(CW, i)), tr: [...new Set(x.tr)].filter(i => TR.includes(i)) };
-  return { id: /^[a-z0-9]{1,20}$/.test(o.id) ? o.id : nowyId(), nick: o.nick.trim().slice(0, 14), look, dni };
+  for (const [d, x] of Object.entries(o.plan || {})) if (/^\d{4}-\d\d-\d\d$/.test(d)) { const l = [...new Set(x)].filter(i => TR.includes(i)); if (l.length) plan[d] = l; }
+  const klub = [...new Set(o.klub || [])].filter(i => [0, 1, 2, 3, 4, 5, 6].includes(i));
+  return { id: /^[a-z0-9]{1,20}$/.test(o.id) ? o.id : nowyId(), nick: o.nick.trim().slice(0, 14), look, dni, plan, klub };
 }
 const nowyId = () => 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
@@ -241,6 +318,7 @@ function stRys() {
   $('#pTor').style.width = ST.cel ? t / ST.cel * 100 + '%' : 0; for (const b of ['#pM', '#pP']) $(b).disabled = ST.idzie || !ST.cel;
 }
 $('#pasek').innerHTML = `<div class="ptor"><i id="pTor"></i></div><div class="w"><div class="pop"><b id="pInfo" role="status"></b><span id="pIle" aria-hidden="true"></span><button class="btn cichy maly" id="pPrz"></button></div><div class="pst"><button id="pM" class="kolko" aria-label="Odejmij 5 sekund">−5</button><a href="#stoper" id="pT" class="num" role="timer" aria-label="Czas, otwórz duży stoper"></a><button id="pP" class="kolko" aria-label="Dodaj 5 sekund">+5</button></div><div class="pst"><button class="btn maly" id="pStart"></button><button class="btn cichy maly" id="pZero">Zeruj</button></div></div>`;
+new ResizeObserver(() => document.documentElement.style.setProperty('--pas', $('#pasek').offsetHeight + 'px')).observe($('#pasek'));
 setInterval(() => ST.idzie && stRys(), 60);
 $('#rady').innerHTML = `<h2>Wskazówki organizacyjne i techniczne</h2><ul>${WSKAZOWKI.map(([a, b]) => `<li><b>${a}</b>${b[0].toUpperCase() + b.slice(1)}</li>`).join('')}</ul>`;
 
@@ -255,14 +333,14 @@ function wstecz() {
 }
 function gora(h) {
   const g = ja();
-  $('#gora').innerHTML = `<div class="w">${h === 'plan' ? '' : `<button class="ikona" id="wstecz" aria-label="Wstecz">${ik('wstecz')}</button>`}<a class="ikona" href="#plan" aria-label="Strona startowa" ${h === 'plan' ? 'aria-current="page"' : ''}>${ik('dom')}</a><b><a href="#plan">${ik('pilka')}Krakus</a></b><nav>${[['plan', 'Plan'], ['stoper', 'Stoper'], ['postepy', 'Postępy']].map(([i, t]) => `<a href="#${i}" ${h === i ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav><a class="ja" href="#profil"><span>${g ? esc(g.nick) : 'Zaloguj'}</span><i>${g ? `<svg viewBox="72 12 56 56">${figurka('mlynki', 0, g.look)}</svg>` : ''}</i></a></div>`;
+  $('#gora').innerHTML = `<div class="w">${h === 'plan' ? '' : `<button class="ikona" id="wstecz" aria-label="Wstecz">${ik('wstecz')}</button>`}<a class="ikona" href="#plan" aria-label="Strona startowa" ${h === 'plan' ? 'aria-current="page"' : ''}>${ik('dom')}</a><b><a href="#plan">${ik('pilka')}Krakus</a></b><nav>${[['plan', 'Plan'], ['stoper', 'Stoper'], ['kalendarz', 'Kalendarz'], ['postepy', 'Postępy']].map(([i, t]) => `<a href="#${i}" ${h === i ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav><a class="ja" href="#profil"><span>${g ? esc(g.nick) : 'Zaloguj'}</span><i>${g ? portret(g.look) : ''}</i></a></div>`;
 }
 let bylo = null;
 function rysuj(cofa) {
   const h = hasz() === 'sesja' ? bylo || 'plan' : hasz(), v = $('#widok'), T = [...TRENINGI, ROZCIAGANIE].find(t => t.id === h), c = h.startsWith('cw-') && Object.hasOwn(CW, h.slice(3)) && CW[h.slice(3)];
-  if (h !== 'postepy') mies = 0;
+  if (h !== 'kalendarz') Object.assign(KAL, { m: 0, dz: null, prz: null, info: '' });
   if (h !== 'profil') { szkic = null; nowy = false; }
-  gora(h); v.innerHTML = T ? W.trening(T) : c ? W.cw(c) : ['stoper', 'postepy', 'profil'].includes(h) ? W[h]() : W.plan();
+  gora(h); v.innerHTML = T ? W.trening(T) : c ? W.cw(c) : ['stoper', 'kalendarz', 'postepy', 'profil'].includes(h) ? W[h]() : W.plan();
   $('#pasek').hidden = h === 'stoper'; if (c) stCwicz(c); else { if (!ST.idzie && !ST.ma && h !== 'stoper' && ST.cw) { Object.assign(ST, { cw: null, ile: 0, info: '' }); stNastaw(30); } stRys(); }
   if (box.hidden) podepnij();
   if (bylo !== null && bylo !== h) { v.focus({ preventScroll: true }); scrollTo(0, cofa && przewin[h] || 0); }
@@ -280,17 +358,31 @@ document.addEventListener('click', e => {
   const t = e.target.closest('button,[data-kartka]'); if (!t || box.contains(t)) return; const g = ja();
   if (t.dataset.graj) return otworz(JSON.parse(t.dataset.graj));
   if ('kartka' in t.dataset) { e.preventDefault(); return $('#mapa').scrollIntoView({ behavior: RUCH ? 'smooth' : 'auto' }); }
+  const D = t.dataset;
+  if (D.dzien) { if (KAL.prz) { const p = KAL.prz; if (wPlan(D.dzien, p.id) && p.z !== D.dzien) zPlanu(p.z, p.id); KAL.prz = null; } KAL.dz = D.dzien; rysuj(); $(`[data-dzien="${D.dzien}"]`).focus({ preventScroll: true }); return; }
+  if (D.dodaj) { wPlan(D.dz, D.dodaj); return rysuj(); }
+  if (D.nadzis) { wPlan(data(), D.nadzis); zPlanu(D.dz, D.nadzis); return rysuj(); }
+  if (D.prz) { KAL.prz = { z: KAL.dz, id: D.prz }; if (KAL.dz < data()) KAL.m = 0; rysuj(); $('.prz').scrollIntoView({ block: 'center' }); return; }
+  if (D.usunpl) { zPlanu(KAL.dz, D.usunpl); return rysuj(); }
+  const zw = t.id === 'zwinW' ? BLOKI : t.dataset.zwin ? [t.dataset.zwin] : null;
+  if (zw) {
+    const x = zw.length > 1 ? !BLOKI.every(zwin) : !zwin(zw[0]); pamiec.zwin = { ...pamiec.zwin, ...Object.fromEntries(zw.map(i => [i, x])) }; zapisz();
+    for (const i of zw) { $('#b-' + i).hidden = x; $(`[data-zwin="${i}"]`).setAttribute('aria-expanded', !x); } $('#zwinW').textContent = wszystkie(); return;
+  }
   if (t.dataset.kto) { pamiec.kto = t.dataset.kto; zapisz(); location.hash = 'plan'; return; }
   const zeruj = () => { ST.info = ''; if (ST.przerwa) ST.przerwa = false; stNastaw(ST.cw ? zalecany(CW[ST.cw]) : ST.cel); if (!ST.ma && t.id === 'pZero') ST.ile = 0; stRys(); };
   const A = {
-    mWst() { mies--; rysuj(); $('#mWst').focus(); }, mDal() { mies++; rysuj(); $('#mDal').focus(); },
+    mWst() { KAL.m--; rysuj(); $('#mWst').focus(); }, mDal() { KAL.m++; rysuj(); $('#mDal').focus(); },
+    przNie() { KAL.prz = null; rysuj(); },
+    uloz() { const n = ulozPlan(KAL.ile); KAL.info = n ? `Gotowe: ${n} ${odmiana(n, 'nowy trening', 'nowe treningi', 'nowych treningów')} w kalendarzu.` : (g.klub || []).length > 6 ? 'Klub zajmuje każdy dzień. Odznacz jeden, żeby ułożyć plan.' : 'Ten czas masz już zaplanowany.'; rysuj(); $('#uloz').focus({ preventScroll: true }); },
+    czysc() { if (!t.dataset.pewne) { t.dataset.pewne = 1; t.textContent = 'Na pewno? Dotknij jeszcze raz'; return; } for (const s of Object.keys(g.plan)) if (s >= data()) delete g.plan[s]; zapisz(); KAL.info = 'Plan od dziś jest pusty.'; rysuj(); },
     wznow() { const p = g.przerwany; pamiec.tempo = { ...p.tempo }; zacznij(p.co, { i: p.i, zost: p.zost, zrob: p.zrob, tr: p.tr }); },
     zrob() { zalicz('cw', location.hash.slice(4)); rysuj(); }, nowy() { nowy = true; rysuj(); }, anuluj() { nowy = false; szkic = null; rysuj(); },
     wyl() { pamiec.kto = null; szkic = null; zapisz(); rysuj(); },
     usun() { if (t.dataset.pewne) { pamiec.gracze = pamiec.gracze.filter(x => x !== g); pamiec.kto = null; szkic = null; zapisz(); rysuj(); } else { t.dataset.pewne = 1; t.textContent = 'Na pewno? Dotknij jeszcze raz, a postępy znikną'; } },
     kopiuj() { const k = $('#kod'); navigator.clipboard.writeText(k.value).then(() => $('#info').textContent = 'Skopiowane.', () => { k.select(); $('#info').textContent = 'Kod jest zaznaczony. Skopiuj go ręcznie.'; }); },
     wczytaj() { try { const n = dekoduj($('#wklej').value), s = pamiec.gracze.find(x => x.id === n.id);
-      if (s) for (const [d, x] of Object.entries(n.dni)) { const y = s.dni[d] ||= { cw: [], tr: [] }; for (const k of ['cw', 'tr']) y[k] = [...new Set([...y[k], ...x[k]])]; } else pamiec.gracze.push(n);
+      if (s) for (const [d, x] of Object.entries(n.dni)) { const y = s.dni[d] ||= { cw: [], tr: [] }; for (const k of ['cw', 'tr']) y[k] = [...new Set([...y[k], ...x[k]])]; } if (s) { for (const [d, l] of Object.entries(n.plan)) (s.plan ||= {})[d] = [...new Set([...(s.plan[d] || []), ...l])]; if (!s.klub?.length) s.klub = n.klub; } else pamiec.gracze.push(n);
       pamiec.kto = n.id; zapisz(); location.hash = 'postepy'; } catch { $('#bladKod').textContent = 'Ten kod jest niepełny. Skopiuj go jeszcze raz w całości.'; } },
     wstecz, stStart, pStart: stStart, stZero: zeruj, pZero: zeruj,
     stM() { A.pM(); }, stP() { A.pP(); },
@@ -302,9 +394,12 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.name === 'st') { Object.assign(ST, { cw: null, przerwa: false, info: '' }); stNastaw(+t.value); stRys(); }
+  if (t.dataset.odhacz) { odhacz(t.dataset.dz, t.dataset.odhacz, t.checked); const q = `[data-odhacz="${t.dataset.odhacz}"][data-dz="${t.dataset.dz}"]`; rysuj(); $(q)?.focus({ preventScroll: true }); return; }
+  if (t.dataset.klub) { const g = ja(), i = +t.dataset.klub; g.klub = (g.klub || []).filter(x => x !== i); if (t.checked) g.klub.push(i); zapisz(); rysuj(); $(`[data-klub="${i}"]`).focus({ preventScroll: true }); return; }
+  if (t.name === 'ileT') { KAL.ile = +t.value; return; }
   if (t.dataset.tempo) { pamiec.tempo[t.dataset.tempo] = +t.value; zapisz(); rysuj(); $(`[data-tempo][value="${t.value}"]`)?.focus(); }
   if (szkic && t.id === 'nick') szkic.nick = t.value;
-  if (szkic && t.name in WYGLAD) { szkic.look[t.name] = +t.value; $('#podglad').innerHTML = rysunek('polprzysiad', szkic.look, 0); }
+  if (szkic && t.name in WYGLAD) { szkic.look[t.name] = +t.value; $('#podglad').innerHTML = portret(szkic.look); }
 });
 document.addEventListener('submit', e => {
   e.preventDefault(); const n = szkic.nick.trim(); if (!n) { $('#blad').textContent = 'Wpisz ksywkę.'; return $('#nick').focus(); }

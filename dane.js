@@ -17,7 +17,7 @@ const TRENINGI = [
     cw: [
       { id: 'deska', nazwa: 'Deska przodem (podpór przodem)', k: 'Deska przodem', czas: '3 × 25 s', przerwa: '30 s (75 s po serii)', tip: 'Ciało w jednej linii, łokcie lekko w tył', sek: [25] },
       { id: 'zolw', nazwa: '„Żółw” (deska na przedramionach)', k: 'Żółw', czas: '3 × 20–25 s', przerwa: '30 s', tip: 'Brak „domku” z pupy i zapadania lędźwi', sek: [20, 25] },
-      { id: 'robak', nazwa: '„Martwy robak” (Dead Bug – wolno)', k: 'Martwy robak', czas: '3 × 25 s', przerwa: '30 s', tip: 'Najpierw ruch ręki, potem (gdy łatwo) nogi', sek: [25] },
+      { id: 'robak', nazwa: '„Martwy robak” (Dead Bug – wolno)', k: 'Martwy robak', rys: ['robak-rece', 'robak'], czas: '3 × 25 s', przerwa: '30 s', tip: 'Najpierw ruch ręki, potem (gdy łatwo) nogi', sek: [25] },
       { id: 'superman', nazwa: '„Superman” (pływanie na brzuchu)', k: 'Superman', czas: '3 × 25 s', przerwa: '30 s', tip: 'Mały zakres, bez zadzierania głowy', sek: [25] },
       { id: 'deska-bok', nazwa: 'Deska bokiem z kolanem na podłodze', k: 'Deska bokiem', czas: '3 × 25 s (zmiana w połowie)', przerwa: '30 s', tip: 'Biodra uniesione nad podłogą', sek: [25], pol: 1 }] },
   { id: 'trening-3', nr: 3, kolor: 'c3', tytul: 'Zwinność, refleks i wytrzymałość', krotko: 'Zwinność, refleks i wytrzymałość',
@@ -45,7 +45,7 @@ const WSKAZOWKI = [
   ['Jakość ponad ilość', 'lepiej zakończyć ćwiczenie 5 sekund wcześniej przy poprawnej postawie niż powtarzać z krzywymi plecami.'],
   ['Bezpieczeństwo', 'ćwiczenia wykonujemy na dywanie lub macie, w skarpetkach antypoślizgowych albo butach sportowych.']];
 const ODZNAKI = [
-  { rys: 'polprzysiad', n: 'Pierwszy trening', o: 'Ukończ dowolny trening', f: s => [s.tren, 1] },
+  { rys: 'krzeselko', n: 'Pierwszy trening', o: 'Ukończ dowolny trening', f: s => [s.tren, 1] },
   { rys: 'krab', n: 'Całe zoo', o: 'Pingwin, żółw, robak, krab i niedźwiedź', f: s => [['pingwin', 'zolw', 'robak', 'krab', 'niedzwiedz'].filter(i => s.ile[i]).length, 5] },
   { rys: 'pajacyki', n: 'Hat-trick', o: 'Zrób trening 1, 2 i 3', f: s => [s.rozne, 3] },
   { rys: 'motyl', n: 'Gumowy zawodnik', o: 'Rozciągnij się po 5 treningach', f: s => [s.rozc, 5] },

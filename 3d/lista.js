@@ -1,2 +1,37 @@
-// Dane animacji 3D (z cwiczenia.json). Puste, dopóki nie ma pliku zawodnik.glb.
-const MODEL3D = {};
+// Dane animacji 3D: długość pętli, kamera, kierunek przodu i rekwizyty. Kopia pliku cwiczenia.json.
+const PLIK3D = "3d/zawodnik-0d330086.glb";
+const MODEL3D = {
+  "krzeselko": {"dl": 5.0, "kamera": [2.268, 1.134, 1.591], "cel": [-0.011, 0.699, 0.055], "przod": [0, 0, 1], "rekwizyty": []},
+  "wykroki": {"dl": 5.6, "kamera": [2.544, 1.134, 1.357], "cel": [-0.02, 0.674, -0.007], "przod": [0, 0, 1], "rekwizyty": []},
+  "mostek": {"dl": 7.4, "kamera": [-0.694, 0.771, 1.683], "cel": [0.001, 0.308, -0.039], "przod": [-1, 0, 0], "rekwizyty": []},
+  "pingwin": {"dl": 4.8, "kamera": [1.124, 1.186, 2.507], "cel": [0.005, 0.701, -0.008], "przod": [0, 0, 1], "rekwizyty": [{"typ": "ruch", "v": [0.0, -0.1111]}]},
+  "czapla": {"dl": 8.0, "kamera": [1.04, 1.086, 2.57], "cel": [0.021, 0.704, 0.046], "przod": [0, 0, 1], "rekwizyty": []},
+  "wspiecia": {"dl": 5.0, "kamera": [2.686, 1.177, 1.118], "cel": [-0.005, 0.717, 0.03], "przod": [0, 0, 1], "rekwizyty": []},
+  "deska": {"dl": 6.6, "kamera": [0.929, 0.652, 1.794], "cel": [-0.028, 0.219, -0.006], "przod": [1, 0, 0], "rekwizyty": []},
+  "zolw": {"dl": 6.6, "kamera": [0.67, 0.582, 1.889], "cel": [-0.024, 0.151, -0.019], "przod": [1, 0, 0], "rekwizyty": []},
+  "robak-rece": {"dl": 8.0, "kamera": [-0.493, 1.641, 1.133], "cel": [0.029, 0.313, -0.039], "przod": [-1, 0, 0], "rekwizyty": []},
+  "robak": {"dl": 8.0, "kamera": [-0.557, 1.74, 1.268], "cel": [0.023, 0.264, -0.034], "przod": [-1, 0, 0], "rekwizyty": []},
+  "superman": {"dl": 4.8, "kamera": [0.691, 0.683, 1.877], "cel": [0.028, 0.199, 0.053], "przod": [1, 0, 0], "rekwizyty": []},
+  "deska-bok": {"dl": 6.0, "kamera": [-1.15, 0.85, 1.75], "cel": [-0.219, 0.343, -0.158], "przod": [0, 0, 1], "rekwizyty": []},
+  "climbers": {"dl": 6.0, "kamera": [0.672, 0.66, 1.89], "cel": [-0.022, 0.229, -0.015], "przod": [1, 0, 0], "rekwizyty": []},
+  "skoki": {"dl": 4.8, "kamera": [0.623, 1.455, 2.982], "cel": [-0.005, 0.757, 0.026], "przod": [0, 0, 1], "rekwizyty": [{"typ": "tasma", "poz": [0, 0.002, 0], "wym": [0.04, 0.004, 0.9], "obrot": 0}]},
+  "krab": {"dl": 5.6, "kamera": [-0.876, 0.73, 1.6], "cel": [-0.018, 0.341, -0.014], "przod": [-1, 0, 0], "rekwizyty": []},
+  "niedzwiedz": {"dl": 4.8, "kamera": [0.633, 0.6, 1.61], "cel": [-0.021, 0.229, -0.009], "przod": [1, 0, 0], "rekwizyty": [{"typ": "ruch", "v": [-0.1111, 0.0]}]},
+  "polprzysiad": {"dl": 5.0, "kamera": [2.04, 1.174, 2.086], "cel": [0.017, 0.728, 0.132], "przod": [0, 0, 1], "rekwizyty": []},
+  "czworoglowy": {"dl": 7.0, "kamera": [-1.817, 1.087, 2.072], "cel": [0.046, 0.696, 0.003], "przod": [0, 0, 1], "rekwizyty": [{"typ": "sciana", "poz": [0.498, 0.75, 0.0], "wym": [0.1, 1.5, 1.1], "obrot": 0}]},
+  "dwuglowy": {"dl": 7.0, "kamera": [-1.305, 0.821, 0.858], "cel": [0.045, 0.424, 0.015], "przod": [0, 0, 1], "rekwizyty": []},
+  "figura4": {"dl": 7.0, "kamera": [-0.544, 0.73, 1.462], "cel": [-0.008, 0.221, -0.01], "przod": [-1, 0, 0], "rekwizyty": []},
+  "motyl": {"dl": 6.0, "kamera": [-0.555, 0.873, 1.577], "cel": [-0.016, 0.372, -0.083], "przod": [0, 0, 1], "rekwizyty": []},
+  "lydki": {"dl": 6.6, "kamera": [-2.636, 1.006, -0.565], "cel": [0.037, 0.668, 0.101], "przod": [0, 0, 1], "rekwizyty": [{"typ": "sciana", "poz": [0.0, 0.75, 0.437], "wym": [1.1, 1.5, 0.1], "obrot": 0}]},
+  "klatka": {"dl": 6.4, "kamera": [1.672, 1.083, -2.166], "cel": [-0.014, 0.698, -0.008], "przod": [0, 0, 1], "rekwizyty": []},
+  "dziecko": {"dl": 7.4, "kamera": [0.795, 0.946, 1.931], "cel": [-0.02, 0.404, -0.087], "przod": [1, 0, 0], "rekwizyty": []},
+  "biodra": {"dl": 5.0, "kamera": [1.121, 1.108, 2.472], "cel": [0.009, 0.675, -0.025], "przod": [0, 0, 1], "rekwizyty": []},
+  "kostki": {"dl": 8.0, "kamera": [1.328, 1.083, 2.429], "cel": [0.041, 0.698, 0.009], "przod": [0, 0, 1], "rekwizyty": []},
+  "linia": {"dl": 4.8, "kamera": [1.521, 1.244, 2.249], "cel": [0.02, 0.673, 0.023], "przod": [0, 0, 1], "rekwizyty": [{"typ": "tasma", "poz": [0, 0.002, 0], "wym": [0.04, 0.004, 2.6], "obrot": 0}, {"typ": "ruch", "v": [0.0, -0.2083]}]},
+  "przysiad": {"dl": 3.0, "kamera": [1.748, 1.134, 2.155], "cel": [-0.017, 0.699, 0.052], "przod": [0, 0, 1], "rekwizyty": []},
+  "kot": {"dl": 4.0, "kamera": [0.71, 0.639, 1.631], "cel": [-0.018, 0.259, -0.002], "przod": [1, 0, 0], "rekwizyty": []},
+  "mlynki": {"dl": 4.0, "kamera": [1.476, 1.13, 2.331], "cel": [0.025, 0.696, 0.01], "przod": [0, 0, 1], "rekwizyty": []},
+  "pajacyki": {"dl": 4.0, "kamera": [0.804, 1.189, 2.811], "cel": [-0.003, 0.725, -0.003], "przod": [0, 0, 1], "rekwizyty": []},
+  "trucht": {"dl": 2.8, "kamera": [1.546, 1.137, 2.342], "cel": [0.009, 0.702, 0.062], "przod": [0, 0, 1], "rekwizyty": []},
+  "klasniecie": {"dl": 3.6, "kamera": [1.67, 1.086, 2.222], "cel": [-0.021, 0.7, 0.058], "przod": [0, 0, 1], "rekwizyty": []}
+};

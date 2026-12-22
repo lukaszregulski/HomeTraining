@@ -1,0 +1,25 @@
+// Dwa kroki do każdego ćwiczenia: [jak się ustawić, jak ćwiczyć]. Uzupełnienie kartki, do sprawdzenia przez trenera.
+const JAK = {
+  krzeselko: ['Stań prosto, stopy na szerokość bioder, palce stóp do przodu. Ręce wyciągnij przed siebie. Możesz oprzeć plecy o ścianę.', 'Cofnij biodra i zejdź w dół tak, jakby za tobą stało krzesło. Zatrzymaj się na 1 sekundę i wróć do góry.'],
+  wykroki: ['Stań prosto, stopy na szerokość bioder, ręce ugięte jak w biegu.', 'Zrób mały krok do tyłu i ugnij oba kolana. Tylne kolano zbliż do podłogi, ale jej nie uderzaj. Wróć i zmień nogę.'],
+  mostek: ['Połóż się na plecach i ugnij kolana. Całe stopy stoją na podłodze blisko pośladków, ręce leżą wzdłuż ciała.', 'Unieś biodra, aż kolana, biodra i barki będą w jednej linii. Gdy to łatwe, wyprostuj na górze jedną nogę. Wolno opuść biodra.'],
+  pingwin: ['Pingwin: stań prosto na piętach, palce w górze. Czapla: stań na jednej nodze, drugie kolano unieś na wysokość biodra.', 'Jako pingwin idź małymi krokami na piętach. Jako czapla stój spokojnie i patrz w jeden punkt. W połowie czasu zmień nogę.'],
+  wspiecia: ['Stań prosto, stopy na szerokość bioder. Możesz lekko oprzeć dłoń o ścianę.', 'Wejdź wysoko na palce obu stóp. Potem bardzo wolno opuść pięty na podłogę.'],
+  deska: ['Uklęknij i postaw dłonie pod barkami. Wyprostuj nogi do tyłu i oprzyj się na palcach stóp.', 'Trzymaj głowę, plecy i nogi w jednej linii. Napnij brzuch i spokojnie oddychaj.'],
+  zolw: ['Połóż się na brzuchu. Oprzyj się na przedramionach, łokcie są pod barkami. Wyprostuj nogi i stań na palcach stóp.', 'Unieś biodra tak, żeby całe ciało było proste. Napnij brzuch i spokojnie oddychaj.'],
+  robak: ['Połóż się na plecach. Wyciągnij ręce prosto do sufitu. Unieś nogi i zegnij kolana pod kątem 90 stopni.', 'Najpierw ruszaj tylko rękami: wolno opuść jedną rękę za głowę, wróć i zmień. Gdy to łatwe, razem z ręką prostuj przeciwną nogę.'],
+  superman: ['Połóż się na brzuchu. Wyciągnij ręce prosto przed siebie i wyprostuj nogi. Patrz w podłogę.', 'Napnij brzuch i pośladki. Z wydechem unieś trochę ręce, klatkę piersiową i nogi, wszystko naraz. Trzymaj 2–3 sekundy i wolno opuść.'],
+  'deska-bok': ['Połóż się na boku i oprzyj na przedramieniu, łokieć jest pod barkiem. Dolne kolano zegnij i zostaw na podłodze. Górną nogę wyprostuj.', 'Unieś biodra i wyciągnij górną rękę do sufitu. Trzymaj ciało w jednej linii. W połowie czasu zmień stronę.'],
+  climbers: ['Ustaw się jak do deski: dłonie pod barkami, nogi proste, ciało w jednej linii.', 'Przyciągnij jedno kolano pod brzuch, cofnij nogę i zmień. Rób to równo, bez pośpiechu.'],
+  skoki: ['Stań obok linii z taśmy albo kapcia. Stopy trzymaj razem, kolana lekko ugnij.', 'Przeskakuj obunóż na drugą stronę linii i z powrotem. Ląduj cicho i miękko.'],
+  krab: ['Usiądź i postaw dłonie za sobą, a stopy przed sobą. Kolana są ugięte. Unieś biodra nad podłogę.', 'Maszeruj w miejscu: odrywaj na zmianę rękę i przeciwną nogę. Biodra cały czas trzymaj w górze.'],
+  niedzwiedz: ['Stań na czworakach: dłonie pod barkami, kolana pod biodrami. Unieś kolana trochę nad podłogę.', 'Idź małymi krokami. Przesuwaj razem rękę i przeciwną nogę.'],
+  polprzysiad: ['Stań prosto, stopy na szerokość bioder.', 'Zejdź do połowy przysiadu, a potem szybko wstań i wejdź na palce. Zatrzymaj się na chwilę i powtórz. Nie skacz.'],
+  czworoglowy: ['Stań bokiem do ściany i oprzyj o nią dłoń. Drugą ręką złap stopę z tyłu.', 'Przyciągnij piętę do pośladka i trzymaj. Kolana są blisko siebie. Potem zmień nogę.'],
+  dwuglowy: ['Usiądź. Jedną nogę wyprostuj przed sobą, a drugą zegnij i połóż jej stopę przy udzie prostej nogi.', 'Pochyl się do prostej nogi i sięgnij w stronę stopy. Trzymaj bez szarpania, potem zmień nogę.'],
+  figura4: ['Połóż się na plecach. Kostkę jednej nogi połóż na kolanie drugiej, tak żeby powstała cyfra 4.', 'Złap za udo dolnej nogi i przyciągnij je do siebie. Trzymaj, a potem zmień stronę.'],
+  motyl: ['Usiądź prosto. Złącz podeszwy stóp i pozwól kolanom opaść na boki.', 'Trzymaj stopy dłońmi i delikatnie opuszczaj kolana w dół. Trzymaj spokojnie, nie machaj kolanami.'],
+  lydki: ['Stań przodem do ściany i oprzyj o nią dłonie. Jedną nogę postaw daleko z tyłu, palce do przodu.', 'Ugnij przednie kolano i pochyl się do ściany. Tylne kolano jest proste, a pięta zostaje na podłodze. Potem zmień nogę.'],
+  klatka: ['Stań prosto. Spleć dłonie za plecami, na wysokości pośladków.', 'Wyprostuj łokcie i delikatnie unieś dłonie w górę. Trzymaj, nie pochylaj się.'],
+  dziecko: ['Uklęknij i usiądź na piętach.', 'Pochyl się do przodu, połóż czoło blisko podłogi i wyciągnij ręce daleko przed siebie. Oddychaj głęboko.']
+};
