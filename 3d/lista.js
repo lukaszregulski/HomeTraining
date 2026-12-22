@@ -1,5 +1,5 @@
 // Dane animacji 3D: długość pętli, kamera, kierunek przodu i rekwizyty. Kopia pliku cwiczenia.json.
-const PLIK3D = "3d/zawodnik-05cc8946.glb";
+const PLIK3D = "3d/zawodnik-8597aedb.glb";
 const MODEL3D = {
   "krzeselko": {"dl": 5.0, "kamera": [2.268, 1.134, 1.591], "cel": [-0.011, 0.699, 0.055], "przod": [0, 0, 1], "rekwizyty": []},
   "krzeselko-sciana": {"dl": 8.0, "kamera": [2.236, 1.114, 1.563], "cel": [-0.067, 0.635, 0.123], "przod": [0, 0, 1], "rekwizyty": [{"typ": "sciana", "poz": [0.0, 0.75, -0.181], "wym": [1.1, 1.5, 0.1], "obrot": 0}]},
@@ -17,7 +17,7 @@ const MODEL3D = {
   "superman": {"dl": 6.0, "kamera": [0.696, 0.669, 1.879], "cel": [0.029, 0.183, 0.048], "przod": [1, 0, 0], "rekwizyty": []},
   "deska-bok": {"dl": 6.0, "kamera": [0.398, 0.591, 1.995], "cel": [-0.055, 0.4, -0.135], "przod": [0, 0, 1], "rekwizyty": []},
   "climbers": {"dl": 6.0, "kamera": [0.674, 0.671, 1.895], "cel": [-0.018, 0.24, -0.007], "przod": [1, 0, 0], "rekwizyty": []},
-  "skoki": {"dl": 4.8, "kamera": [0.623, 1.455, 2.981], "cel": [-0.005, 0.758, 0.028], "przod": [0, 0, 1], "rekwizyty": [{"typ": "tasma", "poz": [0, 0.002, 0], "wym": [0.04, 0.004, 0.9], "obrot": 0}]},
+  "skoki": {"dl": 4.8, "kamera": [0.798, 1.426, 3.172], "cel": [0.024, 0.804, 0.066], "przod": [0, 0, 1], "rekwizyty": [{"typ": "tasma", "poz": [0, 0.002, 0], "wym": [0.04, 0.004, 0.9], "obrot": 0}]},
   "krab": {"dl": 5.6, "kamera": [-0.883, 0.737, 1.612], "cel": [-0.018, 0.345, -0.014], "przod": [-1, 0, 0], "rekwizyty": []},
   "niedzwiedz": {"dl": 4.8, "kamera": [0.634, 0.606, 1.61], "cel": [-0.017, 0.236, -0.002], "przod": [1, 0, 0], "rekwizyty": [{"typ": "ruch", "v": [-0.1111, 0.0]}]},
   "polprzysiad": {"dl": 5.0, "kamera": [2.038, 1.174, 2.084], "cel": [0.017, 0.729, 0.132], "przod": [0, 0, 1], "rekwizyty": []},

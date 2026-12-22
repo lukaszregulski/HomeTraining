@@ -1,7 +1,7 @@
 // Działanie bez internetu. Najpierw sieć, żeby każda poprawka była widoczna od razu; zapis z telefonu tylko wtedy, gdy sieci nie ma.
 // Duże pliki, które mają wersję w nazwie, idą od razu z telefonu.
 const SKRZYNKA = 'krakus-1', STALE = /\/(3d\/zawodnik-|lib\/|fonts\/)/;
-const START = ['./', 'styl.css', 'dane.js', 'jak.js', 'figurka.js', 'awatar.js', 'filmy/lista.js', '3d/lista.js', 'widok3d.js', 'app.js', 'statystyki.js', 'tlo.webp', 'manifest.json'];
+const START = ['./', 'styl.css', 'dane.js', 'jak.js', 'figurka.js', 'awatar.js', 'filmy/lista.js', '3d/lista.js', 'widok3d.js', 'app.js', 'tlo.webp', 'manifest.json'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(SKRZYNKA).then(c => c.addAll(START))); });
 self.addEventListener('activate', e => e.waitUntil((async () => { for (const k of await caches.keys()) if (k !== SKRZYNKA) await caches.delete(k); await self.clients.claim(); })()));
 async function zapisz(zad, odp) {

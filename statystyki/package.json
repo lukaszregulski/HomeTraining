@@ -1,7 +1,0 @@
-{
-  "name": "krakus-statystyki",
-  "private": true,
-  "scripts": { "deploy": "wrangler deploy" },
-  "devDependencies": { "wrangler": "^4.0.0" },
-  "cloudflare": { "bindings": { "HASLO": { "description": "Hasło do panelu admina. Wpisz je tylko tutaj, nie w kodzie." }, "STRONA": { "description": "Adres strony, z której zbierane są statystyki. Zostaw bez zmian." } } }
-}

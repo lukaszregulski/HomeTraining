@@ -161,17 +161,26 @@ function zacznij(co, stan) {
 function zapamietaj() { const g = ja(); if (!g) return; g.przerwany = G && G.i < G.K.length ? { co: G.co, i: G.i, zost: Math.ceil(zostalo()), zrob: G.zrob, tr: G.tr, d: data(), tempo: { ...mojeTempo() } } : null; zapisz(); }
 const zostalo = () => G.pauza ? G.zost : Math.max(0, (G.kon - performance.now()) / 1000);
 function pauza(p) { if (G.pauza === p) return; if (p) { G.zost = zostalo(); G.pauza = true; } else { G.kon = performance.now() + G.zost * 1000; G.pauza = false; budz(); } $('#pz').textContent = p ? 'Wznów' : 'Pauza'; zapamietaj(); czuwaj(); }
+// Przewijanie w obrębie jednego kroku. Do zaliczenia liczy się tylko czas naprawdę przećwiczony, bez przewiniętego (G.prz)
+function przewinDo(z) {
+  const k = G.K[G.i]; z = Math.min(k.s, Math.max(.3, z)); G.prz += zostalo() - z; if (G.pauza) G.zost = z; else G.kon = performance.now() + z * 1000; G.last = null;
+  if (k.pol && z > k.s / 2 && G.pol) { G.pol = false; $('.faza', box).textContent = 'Ćwicz!'; } tik();
+}
+const cwiczyl = k => k.s - zostalo() - G.prz >= 5;
+const krokiR = k => k.f === 'rozg' ? TRENINGI.find(t => t.id === k.T).kroki : null;
+const doKroku = n => { const k = G.K[G.i]; przewinDo(k.s * (1 - n / krokiR(k).length)); };
 function krok(i, zost) {
   if (i >= G.K.length) return koniec(); G.i = Math.max(0, i); const k = G.K[G.i], c = CW[k.c], T = TRENINGI.find(t => t.id === k.T);
-  G.pauza = false; G.kon = performance.now() + (zost ?? k.s) * 1000; G.last = null; G.pol = false; zapamietaj();
+  G.pauza = false; G.kon = performance.now() + (zost ?? k.s) * 1000; G.last = null; G.pol = false; G.prz = 0; zapamietaj();
   const nast = G.K.slice(G.i + 1).find(x => x.f === 'praca'), praca = k.f === 'praca' || k.f === 'rozg', kol = (T || c.T).kolor;
   const faza = k.f === 'rozg' ? 'Rozgrzewka' : k.f === 'praca' ? (k.st || 'Ćwicz!') : k.f === 'start' ? 'Przygotuj się' + (k.st ? ': ' + k.st : '') : k.dl ? `Długa przerwa po ${k.dl}` : 'Przerwa';
   pokazBox((praca ? 'praca ' : '') + kol, `<div class="fala" aria-hidden="true"></div><div class="gg"><span>${nazwaCo(G.co)}${k.n ? `, ${c.T.nr === 3 ? 'runda' : 'seria'} ${k.r} z ${k.n}` : ''}</span><span class="rzad"><button class="btn cichy maly" id="dz">${pamiec.dzwiek ? 'Wycisz' : 'Włącz dźwięk'}</button><button class="btn cichy maly" id="x">Zakończ</button></span></div>
-  <div class="gs"><div id="sc">${T ? scena({ id: T.kroki[0][0], k: T.kroki[0][1] }, 1) : scena(c, 0, k.f !== 'praca')}</div><div class="gt"><span class="faza">${faza[0].toUpperCase() + faza.slice(1)}</span><span class="num" id="t" role="timer"></span><div class="tor"><i></i>${ik('pilka')}</div>
-  <h2 id="nz">${T ? T.kroki[0][1] : (praca ? '' : 'Za chwilę: ') + esc(c.k)}</h2>${T ? `<ul class="lista">${T.kroki.map(x => `<li>${x[1]}</li>`).join('')}</ul>` : `<p class="tip ${praca ? '' : 'ust'}">${praca ? c.tip : JAK[c.id][0]}</p>`}${praca && nast && nast.c !== k.c ? `<p>Potem: ${esc(CW[nast.c].k)}</p>` : ''}</div></div>
-  <div class="gd"><button class="btn cichy" id="wst" ${G.i ? '' : 'disabled'}>Poprzednie</button><button class="btn" id="pz">Pauza</button><button class="btn cichy" id="dal">${k.f === 'praca' ? 'Kończę wcześniej' : k.f === 'rozg' ? 'Rozgrzewka gotowa' : 'Dalej'}</button></div>`);
-  podepnij(); $('#x').onclick = zamknij; $('#pz').onclick = () => pauza(!G.pauza); $('#wst').onclick = () => krok(G.i - 1);
-  $('#dal').onclick = () => { if (k.f === 'praca' && k.s - zostalo() >= 5) zal(k); krok(G.i + 1); };
+  <div class="gs"><div id="sc">${T ? scena({ id: T.kroki[0][0], k: T.kroki[0][1] }, 1) : scena(c, 0, k.f !== 'praca')}</div><div class="gt"><span class="faza">${faza[0].toUpperCase() + faza.slice(1)}</span><span class="num" id="t" role="timer"></span><div class="tor"><i></i>${ik('pilka')}<input type="range" id="suwak" min="0" max="${k.s}" step="1" value="0" aria-label="Przewiń czas"></div>
+  <h2 id="nz">${T ? T.kroki[0][1] : (praca ? '' : 'Za chwilę: ') + esc(c.k)}</h2>${T ? `<ul class="lista">${T.kroki.map((x, j) => `<li><button type="button" data-kr="${j}">${x[1]}</button></li>`).join('')}</ul>` : `<p class="tip ${praca ? '' : 'ust'}">${praca ? c.tip : JAK[c.id][0]}</p>`}${praca && nast && nast.c !== k.c ? `<p>Potem: ${esc(CW[nast.c].k)}</p>` : ''}</div></div>
+  <div class="gd"><button class="btn cichy" id="wst" ${G.i ? '' : 'disabled'}>Poprzednie</button><button class="btn" id="pz">Pauza</button><button class="btn cichy" id="dal">${k.f === 'praca' ? 'Kończę wcześniej' : k.f === 'rozg' ? 'Następne' : 'Dalej'}</button></div>`);
+  podepnij(); $('#x').onclick = zamknij; $('#pz').onclick = () => pauza(!G.pauza); $('#wst').onclick = () => T && G.kr ? doKroku(G.kr - 1) : krok(G.i - 1);
+  $('#suwak').oninput = e => przewinDo(k.s - e.target.value); box.querySelectorAll('[data-kr]').forEach(b => b.onclick = () => doKroku(+b.dataset.kr));
+  $('#dal').onclick = () => { if (T && G.kr < T.kroki.length - 1) return doKroku(G.kr + 1); if (k.f === 'praca' && cwiczyl(k)) zal(k); krok(G.i + 1); };
   $('#dz').onclick = e => { pamiec.dzwiek = !pamiec.dzwiek; zapisz(); e.target.textContent = pamiec.dzwiek ? 'Wycisz' : 'Włącz dźwięk'; if (!pamiec.dzwiek) try { speechSynthesis.cancel(); } catch {} };
   $('#pz').focus({ preventScroll: true });
   if (k.f === 'praca') { pik(880, 350); if (k.st && G.K[G.i - 1]?.f !== 'start') mow(k.st); } else mow(T ? 'Rozgrzewka. ' + T.kroki[0][1] : `${k.f === 'start' ? 'Przygotuj się' : 'Przerwa. Następne'}: ${c.k}${k.st ? ', ' + k.st : ''}`);
@@ -180,14 +189,15 @@ function krok(i, zost) {
 function zal(k) { G.zrob[k.c] = 1; zalicz('cw', k.c); if (k.tr) { G.tr[k.tr] = (G.tr[k.tr] || 0) + 1; const wsz = G.K.filter(x => x.tr === k.tr).length; if (G.tr[k.tr] >= wsz * .6) zalicz('tr', k.tr); } }
 function tik() {
   if (!G) return; const k = G.K[G.i], z = zostalo(), s = Math.ceil(z);
+  const su = $('#suwak'); if (document.activeElement !== su || !G.pauza) su.value = k.s - z; su.setAttribute('aria-valuetext', `zostało ${s} s`);
   $('#t').textContent = s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : s; box.style.setProperty('--p', 1 - z / k.s); box.classList.toggle('koncowka', !G.pauza && s <= 5 && s > 0);
-  if (k.f === 'rozg') { const kr = TRENINGI.find(t => t.id === k.T).kroki, n = Math.min(kr.length - 1, Math.floor((k.s - z) / k.s * kr.length));
-    if (n !== G.kr) { G.kr = n; $('#nz').textContent = kr[n][1]; $('#sc').innerHTML = scena({ id: kr[n][0], k: kr[n][1] }, 1); podepnij(); pik(660); mow(kr[n][1]); }
+  if (k.f === 'rozg') { const kr = TRENINGI.find(t => t.id === k.T).kroki, n = Math.min(kr.length - 1, Math.floor((k.s - z) / k.s * kr.length + 1e-6));
+    if (n !== G.kr) { G.kr = n; $('#nz').textContent = kr[n][1]; $('#sc').innerHTML = scena({ id: kr[n][0], k: kr[n][1] }, 1); podepnij(); pik(660); mow(kr[n][1]); $('#wst').disabled = !n && !G.i; $('#dal').textContent = n === kr.length - 1 ? 'Rozgrzewka gotowa' : 'Następne'; }
     box.querySelectorAll('.lista li').forEach((l, i) => l.className = i === n ? 'teraz' : ''); }
   if (G.pauza) return;
   if (k.pol && !G.pol && z <= k.s / 2) { G.pol = true; pik(660, 250); $('.faza', box).textContent = 'Zmiana strony!'; mow('Zmiana strony'); }
   if (s !== G.last) { if (G.last !== null && s <= (k.s > 6 ? 5 : 3) && s > 0) odlicz(s); G.last = s; if (s % 5 === 0) zapamietaj(); }
-  if (z <= 0) { if (k.f === 'praca') { zal(k); final(); } krok(G.i + 1); }
+  if (z <= 0) { if (k.f === 'praca') { if (cwiczyl(k)) zal(k); final(); } krok(G.i + 1); }
 }
 function koniec() {
   Widok3D.mniejszy();
@@ -209,7 +219,7 @@ const mini = (id, ok) => `<span class="mini">${obrazek(id)}${ok ? ik('ok', 'ok')
 const wiersz = (c, T) => `<a class="poz" href="#cw-${c.id}">${mini(c.id, dzien().cw.includes(c.id))}<span>${c.partia ? `<small>${c.partia}</small>` : ''}<b>${c.nazwa}</b></span><span data-l="Czas">${c.czas}</span>${c.przerwa ? `<span data-l="Przerwa">${c.przerwa}</span>` : ''}<span data-l="">${c.tip}</span></a>`;
 const zwin = id => !!pamiec.zwin?.[id], BLOKI = [...TRENINGI, ROZCIAGANIE].map(T => T.id), wszystkie = () => BLOKI.every(zwin) ? 'Rozwiń wszystko' : 'Zwiń wszystko';
 const czesc = T => `<section class="czesc ${T.kolor} ${T.nr ? '' : 'roz'}" id="s-${T.id}"><div class="nagl"><a class="tyt" href="#${T.id}"><h2>${T.nr ? `Trening ${T.nr}: ` : ''}${T.tytul}</h2><span class="go">${ik(dzien().tr.includes(T.id) ? 'ok' : 'play')}</span></a><button class="zwin" data-zwin="${T.id}" aria-expanded="${!zwin(T.id)}" aria-controls="b-${T.id}" aria-label="Lista ćwiczeń: ${T.krotko}">${ik('strz')}</button></div>
-  <div class="blok" id="b-${T.id}" ${zwin(T.id) ? 'hidden' : ''}>${T.nr ? `<button class="rozg" data-graj='{"t":"rozg","id":"${T.id}"}'><b>Rozgrzewka (5 min):</b> ${T.rozgrzewka}</button>` : ''}
+  <div class="blok" id="b-${T.id}" ${zwin(T.id) ? 'hidden' : ''}>${T.nr ? `<a class="rozg" href="#rg-${T.nr}-1"><span><b>Rozgrzewka (5 min):</b> ${T.rozgrzewka}</span><span class="rgm">${T.kroki.map(x => obrazek(x[0])).join('')}</span></a>` : ''}
   <div class="tab"><div class="poz gl"><span></span>${T.kol.filter(Boolean).map(k => `<span>${k}</span>`).join('')}</div>${T.cw.map(c => wiersz(c, T)).join('')}</div></div></section>`;
 const pokoj = '<img class="pokoj" src="tlo.webp" width="2200" height="920" alt="Młody piłkarz stoi na jednej nodze na dywanie w pokoju, za oknem pada śnieg" fetchpriority="high">';
 const link = (co, t, kl = '') => `<button class="btn ${kl}" data-graj='${JSON.stringify(co)}'>${t}</button>`;
@@ -249,8 +259,14 @@ const W = {
   trening(T) {
     const R = T === ROZCIAGANIE;
     return `<div class="${T.kolor}"><div class="pas"><div class="w dwa"><div class="stos"><a class="wroc" href="#plan">Wróć do planu</a><h1>${R ? T.krotko : `Trening ${T.nr}: ${T.krotko}`}</h1>${R ? '<p class="tip">Po treningu, spokojnie i bez szarpania. Ma lekko ciągnąć. Gdy boli, odpuść.</p>' : `<p><b>Rozgrzewka (5 min):</b> ${T.rozgrzewka}</p>`}${wyborTempa(T)}
-    <div class="rzad">${R ? link({ t: 'rozc', id: T.id }, `Start, około ${minuty({ t: 'rozc' })} min`) : link({ t: 'trening', id: T.id }, `Cały trening, około ${minuty({ t: 'trening', id: T.id })} min`) + link({ t: 'rozg', id: T.id }, 'Rozgrzewka', 'cichy') + link({ t: 'obwod', id: T.id }, 'Same ćwiczenia', 'cichy')}</div>${R ? '' : `<p class="uwaga">Robisz 5 ćwiczeń po kolei z przerwami ${T.przerwa} s. Po każdej ${T.po === 'serii' ? 'serii' : 'rundzie'} odpoczywasz ${T.dluga} s i zaczynasz od nowa. Cały trening kończy się rozciąganiem.</p>`}</div>${scena({ id: T.cw[R ? 3 : [0, 3, 2][T.nr - 1]].id, k: T.krotko }, 1)}</div></div>
+    <div class="rzad">${R ? link({ t: 'rozc', id: T.id }, `Start, około ${minuty({ t: 'rozc' })} min`) : link({ t: 'trening', id: T.id }, `Cały trening, około ${minuty({ t: 'trening', id: T.id })} min`) + `<a class="btn cichy" href="#rg-${T.nr}-1">Rozgrzewka</a>` + link({ t: 'obwod', id: T.id }, 'Same ćwiczenia', 'cichy')}</div>${R ? '' : `<p class="uwaga">Robisz 5 ćwiczeń po kolei z przerwami ${T.przerwa} s. Po każdej ${T.po === 'serii' ? 'serii' : 'rundzie'} odpoczywasz ${T.dluga} s i zaczynasz od nowa. Cały trening kończy się rozciąganiem.</p>`}</div>${scena({ id: T.cw[R ? 3 : [0, 3, 2][T.nr - 1]].id, k: T.krotko }, 1)}</div></div>
     <div class="w siatka">${T.cw.map(c => `<a class="kafel" href="#cw-${c.id}">${mini(c.id, dzien().cw.includes(c.id))}<b>${c.nazwa}</b><span>${c.czas}</span></a>`).join('')}</div></div>`;
+  },
+  rg([T, i]) {
+    const n = T.kroki.length, [id, k] = T.kroki[i], str = (j, t, kl) => T.kroki[j] ? `<a class="ikona ${kl}" href="#rg-${T.nr}-${j + 1}" aria-label="${t}: ${esc(T.kroki[j][1])}">${ik('wstecz')}</a>` : `<span class="ikona ${kl}"></span>`;
+    return `<div class="${T.kolor}" id="rozgrzewka-${T.nr}-${id}"><div class="pas"><div class="w"><div class="nawi"><a class="wroc" href="#${T.id}">Rozgrzewka ${T.nr}, krok ${i + 1} z ${n}</a>${str(i - 1, 'Poprzednie', 'lewo')}${str(i + 1, 'Następne', '')}</div><div class="dwa">${scena({ id, k }, 1)}<div class="stos"><h1>${k}</h1><p>${JAK_ROZG[id]}</p>
+    <div class="rzad">${link({ t: 'rozg', id: T.id }, 'Zacznij rozgrzewkę, 5 min')}</div></div></div></div></div>
+    <div class="w siatka">${T.kroki.map((x, j) => `<a class="kafel" href="#rg-${T.nr}-${j + 1}" ${j === i ? 'aria-current="true"' : ''}>${mini(x[0])}<b>${j + 1}. ${x[1]}</b></a>`).join('')}</div></div>`;
   },
   cw(c) {
     const T = c.T, i = T.cw.findIndex(x => x.id === c.id), po = T.cw[i + 1], ok = dzien().cw.includes(c.id);
@@ -351,13 +367,13 @@ function stRys() {
 $('#pasek').innerHTML = `<div class="tor ptor"><i></i>${ik('pilka')}</div><div class="w"><div class="pop"><b id="pInfo" role="status"></b><span id="pIle" aria-hidden="true"></span><button class="btn cichy maly" id="pPrz"></button></div><div class="pst"><button id="pM" class="kolko" aria-label="Odejmij 5 sekund">−5</button><a href="#stoper" id="pT" class="num" aria-label="Czas, otwórz duży stoper"></a><button id="pP" class="kolko" aria-label="Dodaj 5 sekund">+5</button></div><div class="pst"><button class="btn maly" id="pStart"></button><button class="btn cichy maly" id="pZero">Zeruj</button></div></div>`;
 new ResizeObserver(() => document.documentElement.style.setProperty('--pas', $('#pasek').offsetHeight + 'px')).observe($('#pasek'));
 setInterval(() => ST.idzie && stRys(), 60);
-window.cwiczy = () => ST.idzie || !!G && !G.pauza; // dla licznika czasu w statystyki.js
 $('#rady').innerHTML = `<h2>Wskazówki organizacyjne i techniczne</h2><ul>${WSKAZOWKI.map(([a, b]) => `<li><b>${a}</b>${b[0].toUpperCase() + b.slice(1)}</li>`).join('')}</ul>`;
 
 /* Nawigacja: każdy widok ma wpis w historii, więc systemowe „wstecz” cofa o jeden ekran, a w trakcie treningu tylko go zamyka */
 const hasz = () => decodeURIComponent(location.hash.slice(1)) || 'plan';
 let slad = [], przewin = {}, zapas;
-const wyzej = h => h.startsWith('cw-') && Object.hasOwn(CW, h.slice(3)) ? CW[h.slice(3)].T.id : 'plan';
+const rozgrz = h => { const m = /^rg-([1-3])-(\d)$/.exec(h), T = m && TRENINGI[m[1] - 1]; return T?.kroki[m[2] - 1] ? [T, m[2] - 1] : null; };
+const wyzej = h => rozgrz(h) ? rozgrz(h)[0].id : h.startsWith('cw-') && Object.hasOwn(CW, h.slice(3)) ? CW[h.slice(3)].T.id : 'plan';
 function wstecz() {
   const h = hasz(), cel = slad.length > 1 ? slad[slad.length - 2] : wyzej(h);
   if (slad.length < 2) { location.hash = cel; return; }
@@ -372,7 +388,7 @@ function rysuj(cofa) {
   const h = hasz() === 'sesja' ? bylo || 'plan' : hasz(), v = $('#widok'), T = [...TRENINGI, ROZCIAGANIE].find(t => t.id === h), c = h.startsWith('cw-') && Object.hasOwn(CW, h.slice(3)) && CW[h.slice(3)];
   if (h !== 'kalendarz') Object.assign(KAL, { m: 0, dz: null, prz: null, info: '', czysc: false, po: '' });
   if (h !== 'profil') { szkic = null; nowy = false; }
-  gora(h); v.innerHTML = T ? W.trening(T) : c ? W.cw(c) : ['stoper', 'kalendarz', 'postepy', 'profil'].includes(h) ? W[h]() : W.plan();
+  gora(h); v.innerHTML = T ? W.trening(T) : c ? W.cw(c) : rozgrz(h) ? W.rg(rozgrz(h)) : ['stoper', 'kalendarz', 'postepy', 'profil'].includes(h) ? W[h]() : W.plan();
   $('#pasek').hidden = h === 'stoper'; if (c) stCwicz(c); else { if (!ST.idzie && !ST.ma && h !== 'stoper' && ST.cw) { Object.assign(ST, { cw: null, ile: 0, info: '' }); stNastaw(30); } stRys(); }
   if (box.hidden) podepnij();
   if (bylo !== null && bylo !== h) { v.focus({ preventScroll: true }); scrollTo(0, cofa && przewin[h] || 0); }
