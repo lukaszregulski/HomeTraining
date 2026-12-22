@@ -1,6 +1,6 @@
 // Dwa kroki do każdego ćwiczenia: [jak się ustawić, jak ćwiczyć]. Uzupełnienie kartki, do sprawdzenia przez trenera.
 const JAK = {
-  krzeselko: ['Stań prosto, stopy na szerokość bioder, palce stóp do przodu. Ręce wyciągnij przed siebie. Możesz oprzeć plecy o ścianę.', 'Cofnij biodra i zejdź w dół tak, jakby za tobą stało krzesło. Zatrzymaj się na 1 sekundę i wróć do góry.'],
+  krzeselko: ['Stań prosto, stopy na szerokość bioder, palce stóp do przodu. Ręce wyciągnij przed siebie. Przy ścianie: oprzyj o nią plecy, a stopy postaw kawałek przed sobą.', 'Cofnij biodra i zejdź w dół tak, jakby za tobą stało krzesło. Zatrzymaj się na 1 sekundę i wróć do góry. Przy ścianie zsuń się, aż uda będą poziomo, i trzymaj.'],
   wykroki: ['Stań prosto, stopy na szerokość bioder, ręce ugięte jak w biegu.', 'Zrób mały krok do tyłu i ugnij oba kolana. Tylne kolano zbliż do podłogi, ale jej nie uderzaj. Wróć i zmień nogę.'],
   mostek: ['Połóż się na plecach i ugnij kolana. Całe stopy stoją na podłodze blisko pośladków, ręce leżą wzdłuż ciała.', 'Unieś biodra, aż kolana, biodra i barki będą w jednej linii. Gdy to łatwe, wyprostuj na górze jedną nogę. Wolno opuść biodra.'],
   pingwin: ['Pingwin: stań prosto na piętach, palce w górze. Czapla: stań na jednej nodze, drugie kolano unieś na wysokość biodra.', 'Jako pingwin idź małymi krokami na piętach. Jako czapla stój spokojnie i patrz w jeden punkt. W połowie czasu zmień nogę.'],

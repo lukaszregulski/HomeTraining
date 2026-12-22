@@ -5,7 +5,7 @@ const TRENINGI = [
     rozgrzewka: 'krążenia bioder i kostek, „spacer po linie” (10 kroków), 8 przysiadów z rękami w przód, 20 s wspięć na palce.',
     kroki: [['biodra', 'Krążenia bioder'], ['kostki', 'Krążenia kostek'], ['linia', '„Spacer po linie”: 10 kroków'], ['przysiad', '8 przysiadów z rękami w przód'], ['wspiecia', '20 s wspięć na palce']],
     cw: [
-      { id: 'krzeselko', nazwa: 'Przysiad „krzesełko” (przy ścianie lub z pauzą 1 s)', k: 'Krzesełko', czas: '3 × 25 s', przerwa: '25 s (75 s po serii)', tip: 'Kolana patrzą na wprost, plecy proste', sek: [25] },
+      { id: 'krzeselko', nazwa: 'Przysiad „krzesełko” (przy ścianie lub z pauzą 1 s)', k: 'Krzesełko', rys: ['krzeselko', 'krzeselko-sciana'], czas: '3 × 25 s', przerwa: '25 s (75 s po serii)', tip: 'Kolana patrzą na wprost, plecy proste', sek: [25] },
       { id: 'wykroki', nazwa: 'Wykroki do tyłu (mały krok)', k: 'Wykroki do tyłu', czas: '3 × 25 s', przerwa: '25 s', tip: 'Stabilny tułów, bez uderzania kolanem', sek: [25] },
       { id: 'mostek', nazwa: 'Mostek biodrowy (Glute Bridge) obunóż / przejście do 1 nogi', k: 'Mostek biodrowy', czas: '3 × 30 s', przerwa: '25 s', tip: 'Mocny brzuch i pośladek na górze', sek: [30] },
       { id: 'pingwin', nazwa: '„Pingwin” – chód na piętach / „czapla” (stanie na 1 nodze)', k: 'Pingwin / czapla', czas: '3 × 30 s (15 s/strona)', przerwa: '25 s', tip: 'Wzrok w jednym punkcie, miękkie kolano', sek: [30], pol: 1, rys: ['pingwin', 'czapla'] },
