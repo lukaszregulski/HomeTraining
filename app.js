@@ -12,6 +12,14 @@ const KLUCZ = 'trening-domowy-1';
 let pamiec = { gracze: [], kto: null, dzwiek: true, tempo: {} }, trwale = true;
 try { const z = JSON.parse(localStorage.getItem(KLUCZ)); if (z && Array.isArray(z.gracze)) pamiec = { ...pamiec, ...z }; } catch { trwale = false; }
 try { navigator.storage?.persist?.().catch(() => {}); } catch {}
+// Druga karta albo powrót do aplikacji po czasie: bierzemy najnowszy zapis, żeby stara karta nie skasowała postępów
+let dzisBylo;
+function odswiez() {
+  let z = null; try { z = JSON.parse(localStorage.getItem(KLUCZ)); } catch {}
+  const nowe = z && Array.isArray(z.gracze) && JSON.stringify(z) !== JSON.stringify(pamiec), dz = dzisBylo !== data();
+  if (nowe) pamiec = { ...pamiec, ...z }; if (dz) Object.assign(KAL, { m: 0, dz: null, prz: null });
+  if ((nowe || dz) && box.hidden && !szkic) rysuj(true);
+}
 const zapisz = () => { try { localStorage.setItem(KLUCZ, JSON.stringify(pamiec)); trwale = true; } catch { trwale = false; } };
 const ja = () => pamiec.gracze.find(g => g.id === pamiec.kto), look = () => ja()?.look || DOMYSLNY;
 const data = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -73,7 +81,9 @@ function ulozPlan(tyg) {
   }
   return ile;
 }
-const tempo = T => pamiec.tempo[T.id] || 0, wariant = (l, T) => l[Math.min(tempo(T), l.length - 1)];
+// Długość treningu wybiera każdy gracz dla siebie; bez profilu obowiązuje wybór wspólny
+const mojeTempo = () => { const g = ja(); return g ? g.tempo ||= { ...pamiec.tempo } : pamiec.tempo; };
+const tempo = T => mojeTempo()[T.id] || 0, wariant = (l, T) => l[Math.min(tempo(T), l.length - 1)];
 const maWybor = T => (T.serie?.length || 1) > 1 || T.cw.some(c => c.sek.length > 1);
 
 /* Rysunki i filmy */
@@ -118,6 +128,14 @@ const minuty = co => Math.round(plan(co).reduce((a, k) => a + k.s, 0) / 60);
 
 /* Odtwarzacz treningu */
 let G = null, blok = null; const box = $('#graj');
+// Ekran nie gaśnie, dopóki idzie trening albo stoper. System zwalnia blokadę po wyjściu z aplikacji, więc po powrocie prosimy o nią znowu
+let prosba = false;
+function czuwaj() {
+  const chce = !document.hidden && (G && !G.pauza || ST.idzie);
+  if (!chce) { blok?.release().catch(() => {}); blok = null; return; }
+  if (prosba || blok && !blok.released || !navigator.wakeLock) return;
+  prosba = true; navigator.wakeLock.request('screen').then(b => { blok = b; }, () => {}).then(() => { prosba = false; if (!(G && !G.pauza || ST.idzie)) czuwaj(); });
+}
 const podepnij = () => Widok3D.podepnij($('[data-3d]', box) || $('#widok [data-3d]'));
 const nazwaCo = co => co.t === 'cw' ? CW[co.id].k : co.t === 'rozc' ? 'Rozciąganie' : 'Trening ' + co.id.slice(-1);
 function otworz(co) {
@@ -129,16 +147,15 @@ function otworz(co) {
 }
 function pokazBox(kl, html) { if (box.hidden && hasz() !== 'sesja') location.hash = 'sesja'; box.className = kl; box.innerHTML = html; box.hidden = false; document.body.style.overflow = 'hidden'; for (const i of ['gora', 'widok', 'dol']) $('#' + i).inert = true; }
 const zamknij = () => hasz() === 'sesja' ? wstecz() : schowaj();
-function schowaj() { G && zapamietaj(); G = null; clearInterval(zegar); Widok3D.mniejszy(); try { speechSynthesis.cancel(); } catch {} blok?.release?.().catch(() => {}); blok = null; box.hidden = true; box.innerHTML = ''; document.body.style.overflow = ''; for (const i of ['gora', 'widok', 'dol']) $('#' + i).inert = false; rysuj(); }
+function schowaj() { G && zapamietaj(); G = null; clearInterval(zegar); Widok3D.mniejszy(); try { speechSynthesis.cancel(); } catch {} czuwaj(); box.hidden = true; box.innerHTML = ''; document.body.style.overflow = ''; for (const i of ['gora', 'widok', 'dol']) $('#' + i).inert = false; rysuj(); }
 let zegar;
 function zacznij(co, stan) {
   G = { co, K: plan(co), i: 0, zost: 0, od: 0, pauza: false, zrob: {}, tr: {}, ...stan }; budz();
-  try { navigator.wakeLock?.request('screen').then(b => G ? blok = b : b.release()).catch(() => {}); } catch {}
-  krok(G.i, stan?.zost); if (stan) pauza(true); clearInterval(zegar); zegar = setInterval(tik, 100);
+  krok(G.i, stan?.zost); if (stan) pauza(true); clearInterval(zegar); zegar = setInterval(tik, 100); czuwaj();
 }
-function zapamietaj() { const g = ja(); if (!g) return; g.przerwany = G && G.i < G.K.length ? { co: G.co, i: G.i, zost: Math.ceil(zostalo()), zrob: G.zrob, tr: G.tr, d: data(), tempo: { ...pamiec.tempo } } : null; zapisz(); }
+function zapamietaj() { const g = ja(); if (!g) return; g.przerwany = G && G.i < G.K.length ? { co: G.co, i: G.i, zost: Math.ceil(zostalo()), zrob: G.zrob, tr: G.tr, d: data(), tempo: { ...mojeTempo() } } : null; zapisz(); }
 const zostalo = () => G.pauza ? G.zost : Math.max(0, (G.kon - performance.now()) / 1000);
-function pauza(p) { if (G.pauza === p) return; if (p) { G.zost = zostalo(); G.pauza = true; } else { G.kon = performance.now() + G.zost * 1000; G.pauza = false; budz(); } $('#pz').textContent = p ? 'Wznów' : 'Pauza'; zapamietaj(); }
+function pauza(p) { if (G.pauza === p) return; if (p) { G.zost = zostalo(); G.pauza = true; } else { G.kon = performance.now() + G.zost * 1000; G.pauza = false; budz(); } $('#pz').textContent = p ? 'Wznów' : 'Pauza'; zapamietaj(); czuwaj(); }
 function krok(i, zost) {
   if (i >= G.K.length) return koniec(); G.i = Math.max(0, i); const k = G.K[G.i], c = CW[k.c], T = TRENINGI.find(t => t.id === k.T);
   G.pauza = false; G.kon = performance.now() + (zost ?? k.s) * 1000; G.last = null; G.pol = false; zapamietaj();
@@ -169,13 +186,15 @@ function tik() {
 }
 function koniec() {
   Widok3D.mniejszy();
-  const co = G.co, n = Object.keys(G.zrob).length, g = ja(); clearInterval(zegar); if (g) { g.przerwany = null; zapisz(); } G = null; [660, 880, 1180].forEach((h, i) => pik(h, 250, i * .16));
+  const co = G.co, n = Object.keys(G.zrob).length, g = ja(); clearInterval(zegar); if (g) { g.przerwany = null; zapisz(); } G = null; czuwaj(); [660, 880, 1180].forEach((h, i) => pik(h, 250, i * .16));
   const roz = co.t === 'obwod', gra = co.t === 'rozg';
   pokazBox('cale', `<div class="okno">${scena({ id: 'pajacyki', k: 'Radość' }, 1)}<h2>${gra ? 'Mięśnie rozgrzane!' : 'Brawo, zrobione!'}</h2><p>${gra ? 'Czas na ćwiczenia.' : n ? `${n} ${odmiana(n, 'ćwiczenie zaliczone', 'ćwiczenia zaliczone', 'ćwiczeń zaliczonych')} w tej sesji.` : 'Następnym razem spróbuj wytrzymać chociaż 5 sekund ćwiczenia, żeby je zaliczyć.'}</p>${zostaloDzis()}${!g && n ? '<p>Załóż profil, żeby następnym razem zapisać gwiazdki.</p>' : ''}<div class="rzad">${gra ? '<button class="btn" id="dalej">Zacznij ćwiczenia</button>' : roz ? '<button class="btn" id="dalej">Teraz rozciąganie</button>' : ''}<button class="btn ${gra || roz ? 'cichy' : ''}" id="ok">Wróć do planu</button></div></div>`);
   podepnij(); if ($('#dalej')) $('#dalej').onclick = () => zacznij(gra ? { t: 'obwod', id: co.id } : { t: 'rozc', id: 'rozciaganie' }); $('#ok').onclick = zamknij; $('#ok').focus();
 }
 addEventListener('keydown', e => { if (box.hidden) return; if (e.key === 'Escape' && !Widok3D.jestDuzy()) zamknij(); if (e.key === ' ' && G && e.target.tagName !== 'BUTTON') { e.preventDefault(); pauza(!G.pauza); } });
 addEventListener('pagehide', () => G && zapamietaj());
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (G) pauza(true); } else odswiez(); czuwaj(); });
+addEventListener('storage', e => { if (e.key === KLUCZ) odswiez(); });
 
 /* Widoki */
 const portret = l => `<svg viewBox="72 12 56 56" aria-hidden="true">${figurka('mlynki', 0, l)}</svg>`;
@@ -207,8 +226,9 @@ function dzisiaj() {
   return `<section class="dzis"><div class="rzad"><h2>Dzisiaj</h2><a class="btn cichy maly" href="#kalendarz">Kalendarz</a></div>${tekst ? `<p>${tekst}</p>` : ''}${l.length ? `<ul class="bloki">${l.map(i => wierszBl(i, t, zrobione(t, i) ? '' : startBl(i, 'maly'))).join('')}</ul>` : ''}${gu ? `<div class="rzad">${gu}</div>` : ''}
   ${z.length ? `<h3>Zaległe</h3><ul class="bloki">${z.map(([s, i]) => wierszBl(i, s, `<span>${opisDnia(s)}</span><button class="btn cichy maly" data-nadzis="${i}" data-dz="${s}">Przenieś na dziś</button>`)).join('')}</ul>` : ''}${nast ? `<p class="uwaga">Następne w planie: ${opisDnia(nast)}, ${planDnia(nast).map(nazwaBl).join(' i ').toLowerCase()}.</p>` : ''}</section>`;
 }
-const KAL = { m: 0, dz: null, prz: null, ile: 4, info: '' }, DNI = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'];
+const KAL = { m: 0, dz: null, prz: null, ile: 4, info: '', czysc: false, po: '' }, DNI = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'];
 
+const ZROB = `${ik('ok', 'maly')}Zrobione dzisiaj (cofnij)`;
 const strz = (c, t, kl) => c ? `<a class="ikona ${kl}" href="#cw-${c.id}" aria-label="${t}: ${c.k}">${ik('wstecz')}</a>` : `<span class="ikona ${kl}"></span>`;
 
 const W = {
@@ -230,7 +250,7 @@ const W = {
     const T = c.T, i = T.cw.findIndex(x => x.id === c.id), po = T.cw[i + 1], ok = dzien().cw.includes(c.id);
     return `<div class="${T.kolor}" id="cwiczenie-${c.id}"><div class="pas"><div class="w"><div class="nawi"><a class="wroc" href="#${T.id}">${T.nr ? 'Trening ' + T.nr : 'Rozciąganie'}, ćwiczenie ${i + 1} z ${T.cw.length}</a>${strz(T.cw[i - 1], 'Poprzednie', 'lewo')}${strz(po, 'Następne', '')}</div><div class="dwa">${scena(c)}<div class="stos"><h1>${c.nazwa}</h1>${c.partia ? `<p><b>Rozciągasz:</b> ${c.partia}</p>` : ''}<p class="tip">${c.tip}</p><dl class="fakty"><div><dt>${T.nr === 3 ? 'Czas / Rundy' : T.nr ? 'Serie / Czas' : 'Czas / Powtórzenia'}</dt><dd>${c.czas}</dd></div>${c.przerwa ? `<div><dt>Przerwa</dt><dd>${c.przerwa}</dd></div>` : ''}</dl>
     <ol class="jak">${['Jak się ustawić', 'Jak ćwiczyć'].map((t, i) => `<li><button type="button" class="etap" data-etap="${i}" aria-pressed="${i === 1}"><b>${i + 1}. ${t}</b><span>${JAK[c.id][i]}</span></button></li>`).join('')}</ol>
-    <div class="rzad">${link({ t: 'cw', id: c.id }, 'Wszystkie serie po kolei')}${ja() ? `<button class="btn cichy" id="zrob" ${ok ? 'disabled' : ''}>${ok ? 'Zrobione dzisiaj' : 'Oznacz jako zrobione'}</button>` : ''}</div><p class="uwaga">Lepiej skończyć 5 sekund wcześniej z dobrą postawą niż ćwiczyć z krzywymi plecami.</p></div></div></div></div>
+    <div class="rzad">${link({ t: 'cw', id: c.id }, 'Wszystkie serie po kolei')}${ja() ? `<button class="btn cichy" id="zrob">${ok ? ZROB : 'Oznacz jako zrobione'}</button>` : ''}</div><p class="uwaga">Lepiej skończyć 5 sekund wcześniej z dobrą postawą niż ćwiczyć z krzywymi plecami.</p></div></div></div></div>
     <div class="w sek"><div class="pn">${i ? `<a class="btn cichy maly" href="#cw-${T.cw[i - 1].id}"><small>Poprzednie</small>${T.cw[i - 1].k}</a>` : '<span></span>'}${po ? `<a class="btn cichy maly" href="#cw-${po.id}"><small>Następne</small>${po.k}</a>` : ''}</div></div></div>`;
   },
   stoper() { return `<div class="stoper"><h1>Stoper</h1><fieldset class="wyb"><legend hidden>Tryb</legend>${[[0, 'Mierz czas w górę'], [20, '20 s'], [25, '25 s'], [30, '30 s'], [60, '60 s'], [75, '75 s'], [90, '90 s']].map(([v, t]) => `<label><input type="radio" name="st" value="${v}" ${ST.cel === v ? 'checked' : ''}>${t}</label>`).join('')}</fieldset><div class="stl"><button class="btn cichy" id="stM" aria-label="Odejmij 5 sekund">−5 s</button><div class="num" id="st" role="timer">0</div><button class="btn cichy" id="stP" aria-label="Dodaj 5 sekund">+5 s</button></div><div class="rzad"><button class="btn" id="stStart">Start</button><button class="btn cichy" id="stZero">Wyzeruj</button></div></div>`; },
@@ -245,17 +265,19 @@ const W = {
     const t = data(), lim = limit(), s = KAL.dz ||= t, dz = new Date(), d = new Date(dz.getFullYear(), dz.getMonth() + KAL.m, 1), r = d.getFullYear(), m = d.getMonth(), wst = (d.getDay() + 6) % 7, ile = new Date(r, m + 1, 0).getDate(), P = KAL.prz;
     const pole = i => { const x = data(new Date(r, m, i + 1)), l = [...new Set([...planDnia(x), ...dzien(x).tr])], wolno = P ? wZakresie(x) : x <= lim;
       return `<button type="button" data-dzien="${x}" class="${x === t ? 'dzis' : ''} ${x === s && !P ? 'wyb1' : ''} ${(g.klub || []).includes(dzTyg(x)) ? 'klub' : ''}" ${wolno ? '' : 'disabled'} ${x === s ? 'aria-current="date"' : ''} aria-label="${i + 1} ${d.toLocaleDateString('pl-PL', { month: 'long' })}${l.length ? ': ' + l.map(b => nazwaBl(b) + (zrobione(x, b) ? ' zrobione' : ' w planie')).join(', ') : dzien(x).cw.length ? ': pojedyncze ćwiczenia' : ''}">${i + 1}<span>${l.map(b => `<i class="${BL[b].kolor} ${zrobione(x, b) ? 'zr' : ''}">${BL[b].nr || 'R'}</i>`).join('')}${!l.length && dzien(x).cw.length ? '<i class="kr"></i>' : ''}</span></button>`; };
-    const lista = [...new Set([...planDnia(s), ...dzien(s).tr])], wolne = Object.keys(BL).filter(b => !lista.includes(b)), opis = opisDnia(s);
+    const lista = [...new Set([...planDnia(s), ...dzien(s).tr])], wolne = Object.keys(BL).filter(b => !lista.includes(b)), opis = opisDnia(s), ileP = Object.values(g.plan || {}).flat().length;
     return `<div class="w kalend"><div class="sek"><h1>Kalendarz</h1>${P ? `<p class="prz" role="status"><b>Dotknij dnia, na który przenieść ${nazwaBl(P.id).toLowerCase()}.</b> <button class="btn cichy maly" id="przNie">Anuluj</button></p>` : ''}
     <div class="rzad mies"><button class="btn cichy maly" id="mWst">Wcześniej</button><h2>${d.toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' }).replace(/^./, c => c.toUpperCase())}</h2><button class="btn cichy maly" id="mDal" ${KAL.m >= 3 ? 'disabled' : ''}>Później</button></div>
     <div class="kal">${DNI.map(x => `<span class="nag">${x}</span>`).join('')}${'<span class="pusty"></span>'.repeat(wst)}${Array.from({ length: ile }, (_, i) => pole(i)).join('')}</div>
-    <p class="leg"><span><i class="c1">1</i> w planie</span><span><i class="c1 zr">1</i> zrobione</span><span><i class="c4">R</i> rozciąganie</span></p></div>
+    <p class="leg"><span><i class="c1">1</i> w planie</span><span><i class="c1 zr">1</i> zrobione</span><span><i class="c4">R</i> rozciąganie</span></p>
+    ${KAL.czysc ? `<div class="prz" role="alert"><b>Usunąć cały plan? ${ileP} ${odmiana(ileP, 'wpis zniknie', 'wpisy znikną', 'wpisów zniknie')} z kalendarza.</b><span>Zrobione treningi i gwiazdki zostaną.</span><span class="rzad"><button class="btn cichy maly" id="czyscTak">Tak, usuń</button><button class="btn cichy maly" id="czyscNie">Nie, zostaw</button></span></div>` : ileP ? '<div><button class="btn cichy maly" id="czysc">Wyczyść cały plan</button></div>' : ''}<p id="kPo" role="status"><b>${KAL.po}</b></p></div>
     <div class="sek"><h2>${opis[0].toUpperCase() + opis.slice(1)}</h2>${lista.length ? `<ul class="bloki">${lista.map(b => wierszBl(b, s, (s === t && !zrobione(s, b) ? startBl(b, 'maly') : '') + (planDnia(s).includes(b) && !zrobione(s, b) ? `<button class="btn cichy maly" data-prz="${b}">Przenieś</button><button class="btn cichy maly" data-usunpl="${b}">Usuń</button>` : ''))).join('')}</ul>` : `<p>${s < t ? 'Tego dnia nie było treningu.' : 'Nic nie jest zaplanowane.'}</p>`}
     ${dzien(s).cw.length && !dzien(s).tr.length ? `<p class="uwaga">Zrobione ćwiczenia: ${dzien(s).cw.map(i => CW[i].k).join(', ')}.</p>` : ''}
+    ${planDnia(s).length ? '<div><button class="btn cichy maly" id="czyscD">Wyczyść plan dnia</button></div>' : ''}
     ${wZakresie(s) && wolne.length ? `<div><b>Dodaj do planu</b><div class="rzad dodaj">${wolne.map(b => `<button class="btn cichy maly ${BL[b].kolor}" data-dodaj="${b}" data-dz="${s}">${nazwaBl(b)}</button>`).join('')}</div></div>` : ''}
     <div class="uloz"><h2>Ułóż plan za mnie</h2><fieldset class="wyb"><legend>Kiedy masz trening w klubie?</legend>${DNI.map((x, i) => `<label><input type="checkbox" data-klub="${i}" ${(g.klub || []).includes(i) ? 'checked' : ''}>${x}</label>`).join('')}</fieldset>
     <fieldset class="wyb"><legend>Na jak długo?</legend>${[[1, 'Tydzień'], [4, '4 tygodnie'], [14, '3 miesiące']].map(([v, n]) => `<label><input type="radio" name="ileT" value="${v}" ${KAL.ile === v ? 'checked' : ''}>${n}</label>`).join('')}</fieldset>
-    <p class="uwaga">Wpiszę najwyżej 3 treningi w tygodniu, w dni bez klubu i z dniem przerwy. Tego, co już masz w planie, nie zmienię.</p><div class="rzad"><button class="btn" id="uloz">Ułóż plan</button>${Object.keys(g.plan || {}).some(x => x >= t) ? '<button class="btn cichy maly" id="czysc">Wyczyść plan od dziś</button>' : ''}</div><p id="kInfo" role="status"><b>${KAL.info}</b></p></div></div></div>`;
+    <p class="uwaga">Wpiszę najwyżej 3 treningi w tygodniu, w dni bez klubu i z dniem przerwy. Tego, co już masz w planie, nie zmienię.</p><div class="rzad"><button class="btn" id="uloz">Ułóż plan</button></div><p id="kInfo" role="status"><b>${KAL.info}</b></p></div></div></div>`;
   },
   profil() {
     const g = ja();
@@ -264,7 +286,7 @@ const W = {
     const kol = (k, t, n) => `<fieldset class="wyb"><legend>${t}</legend>${WYGLAD[k].map((v, i) => `<label class="${n ? '' : 'kol'}" style="--k:${n ? '' : v}"><input type="radio" name="${k}" value="${i}" ${szkic.look[k] === i ? 'checked' : ''} aria-label="${n ? n[i] : `${t} ${i + 1}`}">${n ? n[i] : ''}</label>`).join('')}</fieldset>`;
     return `<form class="w" id="fp"><div class="forma"><div class="scena" style="background:var(--b4)" id="podglad">${portret(szkic.look)}</div><div class="pola"><h1>${g ? 'Twój profil' : 'Załóż profil'}</h1><label class="pole">Ksywka<input type="text" id="nick" maxlength="14" autocomplete="off" value="${esc(szkic.nick)}"></label><p class="uwaga">Wymyśl ksywkę. Nie wpisuj nazwiska, adresu ani numeru telefonu.</p><p class="blad" id="blad" role="alert"></p>
     ${kol('koszulka', 'Koszulka')}${kol('wlosy', 'Fryzura', ['Krótkie', 'Kucyk', 'Loki', 'Czapka'])}${kol('kolor', 'Kolor włosów')}${kol('skora', 'Kolor skóry')}<div class="rzad"><button class="btn">${g ? 'Zapisz zmiany' : 'Gotowe'}</button>${g ? '<button type="button" class="btn cichy" id="wyl">Zmień gracza</button>' : pamiec.gracze.length ? '<button type="button" class="btn cichy" id="anuluj">Wróć</button>' : ''}</div></div></div></form>
-    <div class="w sek">${g ? `<h2>Przenieś postępy na inne urządzenie</h2><p class="uwaga">Profil jest zapisany tylko w tej przeglądarce. Skopiuj kod i wklej go na drugim telefonie albo komputerze. Zachowaj go też na wypadek wyczyszczenia przeglądarki.</p><label class="pole">Twój kod<textarea id="kod" readonly>${koduj(g)}</textarea></label><div class="rzad"><button class="btn maly" id="kopiuj">Kopiuj kod</button><button class="btn cichy maly" id="usun">Usuń profil z tego urządzenia</button></div><p id="info" role="status"></p>` : wczyt}</div>`;
+    <div class="w sek">${g ? `<h2>Przenieś postępy na inne urządzenie</h2><p class="uwaga">Profil jest zapisany tylko w tej przeglądarce. Skopiuj kod i wklej go na drugim telefonie albo komputerze. Zachowaj go też na wypadek wyczyszczenia przeglądarki.</p><p class="uwaga"><b>iPhone:</b> po dodaniu strony do ekranu początkowego ikona ma osobny zapis. Najpierw skopiuj kod, potem otwórz stronę z ikony i wklej go w „Mam kod z innego urządzenia”.</p><label class="pole">Twój kod<textarea id="kod" readonly>${koduj(g)}</textarea></label><div class="rzad"><button class="btn maly" id="kopiuj">Kopiuj kod</button><button class="btn cichy maly" id="usun">Usuń profil z tego urządzenia</button></div><p id="info" role="status"></p>` : wczyt}</div>`;
   }
 };
 const wczyt = `<h2>Mam kod z innego urządzenia</h2><label class="pole">Wklej kod<textarea id="wklej"></textarea></label><div class="rzad"><button class="btn cichy maly" id="wczytaj">Wczytaj profil</button></div><p class="blad" id="bladKod" role="alert"></p>`;
@@ -286,19 +308,20 @@ const ST = { cel: 30, idzie: false, ma: 0, od: 0, last: 0, cw: null, ile: 0, n: 
 const stCzas = () => ST.ma + (ST.idzie ? (performance.now() - ST.od) / 1000 : 0);
 const zalecany = c => wariant(c.sek, c.T);
 function stNastaw(cel) { Object.assign(ST, { cel, ma: 0, idzie: false, pol: false }); }
+const czysty = () => { Object.assign(ST, { cw: null, ile: 0, info: '', przerwa: false }); stNastaw(30); czuwaj(); };
 function stCwicz(c) {
   if (ST.idzie || ST.cw === c.id) return stRys();
   Object.assign(ST, { cw: c.id, ile: 0, n: (c.T.serie ? wariant(c.T.serie, c.T) : 2) * (c.strony?.length || 1), przerwa: false, info: '' }); stNastaw(zalecany(c)); stRys();
 }
 function stKoniec() {
-  const c = CW[ST.cw]; ST.idzie = false; pik(1180, 500); ST.info = '';
-  if (c && !ST.przerwa) { ST.ile = Math.min(ST.n, ST.ile + 1); if (ST.ile === ST.n) { ST.info = 'Wszystkie serie zrobione, brawo!'; zalicz('cw', c.id); const b = $('#zrob'); if (b && hasz() === 'cw-' + c.id) { b.disabled = true; b.textContent = 'Zrobione dzisiaj'; } } }
+  const c = CW[ST.cw]; ST.idzie = false; czuwaj(); pik(1180, 500); ST.info = '';
+  if (c && !ST.przerwa) { ST.ile = Math.min(ST.n, ST.ile + 1); if (ST.ile === ST.n) { ST.info = 'Wszystkie serie zrobione, brawo!'; zalicz('cw', c.id); const b = $('#zrob'); if (b && hasz() === 'cw-' + c.id) b.innerHTML = ZROB; } }
   else ST.info = ST.przerwa ? 'Koniec przerwy, ćwicz dalej!' : 'Koniec czasu!';
   ST.przerwa = false; stNastaw(c ? zalecany(c) : ST.cel);
   const h = location.hash.slice(4), d = location.hash.startsWith('#cw-') && Object.hasOwn(CW, h) && CW[h]; if (d && d.id !== ST.cw) stCwicz(d);
 }
 function stStart() {
-  budz(); if (ST.idzie) { ST.ma = stCzas(); ST.idzie = false; } else { if (ST.cw && !ST.przerwa && ST.ile >= ST.n) ST.ile = 0; ST.info = ''; ST.od = performance.now(); ST.last = 0; ST.idzie = true; if (!ST.ma) pik(880, 300); } stRys();
+  budz(); if (ST.idzie) { ST.ma = stCzas(); ST.idzie = false; } else { if (ST.cw && !ST.przerwa && ST.ile >= ST.n) ST.ile = 0; ST.info = ''; ST.od = performance.now(); ST.last = 0; ST.idzie = true; if (!ST.ma) pik(880, 300); } stRys(); czuwaj();
 }
 function stRys() {
   let t = stCzas(); const c = CW[ST.cw];
@@ -311,7 +334,7 @@ function stRys() {
   const txt = ST.cel ? (v >= 60 ? mm(v) : v) : mm(v), przyc = ST.idzie ? 'Stop' : ST.ma ? 'Dalej' : 'Start';
   if ($('#st')) { $('#st').textContent = ST.cel ? txt : `${txt},${Math.floor(v * 10 % 10)}`; $('#stStart').textContent = przyc; for (const b of ['#stM', '#stP']) { $(b).disabled = ST.idzie; $(b).hidden = !ST.cel; } document.querySelectorAll('[name=st]').forEach(e => e.checked = +e.value === ST.cel); }
   const P = $('#pasek'), w = (q, x) => { const e = $(q, P); if (e.textContent !== String(x)) e.textContent = x; };
-  w('#pT', txt); w('#pStart', przyc); P.classList.toggle('idzie', ST.idzie);
+  w('#pT', txt); w('#pStart', przyc); P.classList.toggle('idzie', ST.idzie); P.classList.toggle('luz', !c && !ST.info);
   const r = c?.T.przerwa; $('#pPrz').hidden = !r || ST.idzie; w('#pPrz', `Przerwa ${r || ''} s`);
   w('#pInfo', ST.info || (ST.przerwa ? 'Przerwa' : c ? `${c.k}: ${c.T.nr === 3 ? 'runda' : 'seria'} ${Math.min(ST.ile + 1, ST.n)} z ${ST.n}` : ST.cel ? 'Stoper' : 'Mierzę czas'));
   const kr = c ? Array.from({ length: ST.n }, (_, i) => `<i class="${i < ST.ile ? 'ma' : ''}"></i>`).join('') : ''; if ($('#pIle').innerHTML !== kr) $('#pIle').innerHTML = kr;
@@ -338,14 +361,14 @@ function gora(h) {
 let bylo = null;
 function rysuj(cofa) {
   const h = hasz() === 'sesja' ? bylo || 'plan' : hasz(), v = $('#widok'), T = [...TRENINGI, ROZCIAGANIE].find(t => t.id === h), c = h.startsWith('cw-') && Object.hasOwn(CW, h.slice(3)) && CW[h.slice(3)];
-  if (h !== 'kalendarz') Object.assign(KAL, { m: 0, dz: null, prz: null, info: '' });
+  if (h !== 'kalendarz') Object.assign(KAL, { m: 0, dz: null, prz: null, info: '', czysc: false, po: '' });
   if (h !== 'profil') { szkic = null; nowy = false; }
   gora(h); v.innerHTML = T ? W.trening(T) : c ? W.cw(c) : ['stoper', 'kalendarz', 'postepy', 'profil'].includes(h) ? W[h]() : W.plan();
   $('#pasek').hidden = h === 'stoper'; if (c) stCwicz(c); else { if (!ST.idzie && !ST.ma && h !== 'stoper' && ST.cw) { Object.assign(ST, { cw: null, ile: 0, info: '' }); stNastaw(30); } stRys(); }
   if (box.hidden) podepnij();
   if (bylo !== null && bylo !== h) { v.focus({ preventScroll: true }); scrollTo(0, cofa && przewin[h] || 0); }
   if (!trwale) v.insertAdjacentHTML('afterbegin', '<p class="w blad" style="padding-block:10px">Ta przeglądarka nie zapisuje postępów. Wyłącz tryb prywatny albo użyj innej.</p>');
-  bylo = h;
+  bylo = h; dzisBylo = data();
 }
 addEventListener('hashchange', () => {
   clearTimeout(zapas);
@@ -359,7 +382,7 @@ document.addEventListener('click', e => {
   if (t.dataset.graj) return otworz(JSON.parse(t.dataset.graj));
   if ('kartka' in t.dataset) { e.preventDefault(); return $('#mapa').scrollIntoView({ behavior: RUCH ? 'smooth' : 'auto' }); }
   const D = t.dataset;
-  if (D.dzien) { if (KAL.prz) { const p = KAL.prz; if (wPlan(D.dzien, p.id) && p.z !== D.dzien) zPlanu(p.z, p.id); KAL.prz = null; } KAL.dz = D.dzien; rysuj(); $(`[data-dzien="${D.dzien}"]`).focus({ preventScroll: true }); return; }
+  if (D.dzien) { if (KAL.prz) { const p = KAL.prz; if (wPlan(D.dzien, p.id) && p.z !== D.dzien) zPlanu(p.z, p.id); KAL.prz = null; } KAL.dz = D.dzien; KAL.po = ''; KAL.czysc = false; rysuj(); $(`[data-dzien="${D.dzien}"]`).focus({ preventScroll: true }); return; }
   if (D.dodaj) { wPlan(D.dz, D.dodaj); return rysuj(); }
   if (D.nadzis) { wPlan(data(), D.nadzis); zPlanu(D.dz, D.nadzis); return rysuj(); }
   if (D.prz) { KAL.prz = { z: KAL.dz, id: D.prz }; if (KAL.dz < data()) KAL.m = 0; rysuj(); $('.prz').scrollIntoView({ block: 'center' }); return; }
@@ -369,15 +392,22 @@ document.addEventListener('click', e => {
     const x = zw.length > 1 ? !BLOKI.every(zwin) : !zwin(zw[0]); pamiec.zwin = { ...pamiec.zwin, ...Object.fromEntries(zw.map(i => [i, x])) }; zapisz();
     for (const i of zw) { $('#b-' + i).hidden = x; $(`[data-zwin="${i}"]`).setAttribute('aria-expanded', !x); } $('#zwinW').textContent = wszystkie(); return;
   }
-  if (t.dataset.kto) { pamiec.kto = t.dataset.kto; zapisz(); location.hash = 'plan'; return; }
-  const zeruj = () => { ST.info = ''; if (ST.przerwa) ST.przerwa = false; stNastaw(ST.cw ? zalecany(CW[ST.cw]) : ST.cel); if (!ST.ma && t.id === 'pZero') ST.ile = 0; stRys(); };
+  if (t.dataset.kto) { czysty(); pamiec.kto = t.dataset.kto; zapisz(); location.hash = 'plan'; return; }
+  const zeruj = () => { ST.info = ''; if (ST.przerwa) ST.przerwa = false; stNastaw(ST.cw ? zalecany(CW[ST.cw]) : ST.cel); czuwaj(); if (!ST.ma && t.id === 'pZero') ST.ile = 0; stRys(); };
   const A = {
     mWst() { KAL.m--; rysuj(); $('#mWst').focus(); }, mDal() { KAL.m++; rysuj(); $('#mDal').focus(); },
     przNie() { KAL.prz = null; rysuj(); },
-    uloz() { const n = ulozPlan(KAL.ile); KAL.info = n ? `Gotowe: ${n} ${odmiana(n, 'nowy trening', 'nowe treningi', 'nowych treningów')} w kalendarzu.` : (g.klub || []).length > 6 ? 'Klub zajmuje każdy dzień. Odznacz jeden, żeby ułożyć plan.' : 'Ten czas masz już zaplanowany.'; rysuj(); $('#uloz').focus({ preventScroll: true }); },
-    czysc() { if (!t.dataset.pewne) { t.dataset.pewne = 1; t.textContent = 'Na pewno? Dotknij jeszcze raz'; return; } for (const s of Object.keys(g.plan)) if (s >= data()) delete g.plan[s]; zapisz(); KAL.info = 'Plan od dziś jest pusty.'; rysuj(); },
-    wznow() { const p = g.przerwany; pamiec.tempo = { ...p.tempo }; zacznij(p.co, { i: p.i, zost: p.zost, zrob: p.zrob, tr: p.tr }); },
-    zrob() { zalicz('cw', location.hash.slice(4)); rysuj(); }, nowy() { nowy = true; rysuj(); }, anuluj() { nowy = false; szkic = null; rysuj(); },
+    uloz() { KAL.po = ''; KAL.czysc = false; const n = ulozPlan(KAL.ile); KAL.info = n ? `Gotowe: ${n} ${odmiana(n, 'nowy trening', 'nowe treningi', 'nowych treningów')} w kalendarzu.` : (g.klub || []).length > 6 ? 'Klub zajmuje każdy dzień. Odznacz jeden, żeby ułożyć plan.' : 'Ten czas masz już zaplanowany.'; rysuj(); $('#uloz').focus({ preventScroll: true }); },
+    czysc() { KAL.czysc = true; KAL.po = ''; rysuj(); $('.prz').scrollIntoView({ block: 'center' }); $('#czyscNie').focus({ preventScroll: true }); }, czyscNie() { KAL.czysc = false; rysuj(); $('#czysc').focus({ preventScroll: true }); },
+    czyscTak() { g.plan = {}; zapisz(); Object.assign(KAL, { czysc: false, po: 'Cały plan jest pusty.', info: '' }); rysuj(); },
+    czyscD() { delete g.plan[KAL.dz]; zapisz(); KAL.info = ''; rysuj(); },
+    wznow() { const p = g.przerwany; g.tempo = { ...p.tempo }; zacznij(p.co, { i: p.i, zost: p.zost, zrob: p.zrob, tr: p.tr }); },
+    zrob() {
+      const id = location.hash.slice(4), d = g.dni[data()], T = CW[id].T;
+      if (!d?.cw.includes(id)) zalicz('cw', id);
+      else { if (T.cw.every(c => d.cw.includes(c.id))) d.tr = d.tr.filter(x => x !== T.id); d.cw = d.cw.filter(x => x !== id); if (!d.cw.length && !d.tr.length) delete g.dni[data()]; zapisz(); }
+      t.innerHTML = dzien().cw.includes(id) ? ZROB : 'Oznacz jako zrobione';
+    }, nowy() { nowy = true; rysuj(); }, anuluj() { nowy = false; szkic = null; rysuj(); },
     wyl() { pamiec.kto = null; szkic = null; zapisz(); rysuj(); },
     usun() { if (t.dataset.pewne) { pamiec.gracze = pamiec.gracze.filter(x => x !== g); pamiec.kto = null; szkic = null; zapisz(); rysuj(); } else { t.dataset.pewne = 1; t.textContent = 'Na pewno? Dotknij jeszcze raz, a postępy znikną'; } },
     kopiuj() { const k = $('#kod'); navigator.clipboard.writeText(k.value).then(() => $('#info').textContent = 'Skopiowane.', () => { k.select(); $('#info').textContent = 'Kod jest zaznaczony. Skopiuj go ręcznie.'; }); },
@@ -397,13 +427,14 @@ document.addEventListener('input', e => {
   if (t.dataset.odhacz) { odhacz(t.dataset.dz, t.dataset.odhacz, t.checked); const q = `[data-odhacz="${t.dataset.odhacz}"][data-dz="${t.dataset.dz}"]`; rysuj(); $(q)?.focus({ preventScroll: true }); return; }
   if (t.dataset.klub) { const g = ja(), i = +t.dataset.klub; g.klub = (g.klub || []).filter(x => x !== i); if (t.checked) g.klub.push(i); zapisz(); rysuj(); $(`[data-klub="${i}"]`).focus({ preventScroll: true }); return; }
   if (t.name === 'ileT') { KAL.ile = +t.value; return; }
-  if (t.dataset.tempo) { pamiec.tempo[t.dataset.tempo] = +t.value; zapisz(); rysuj(); $(`[data-tempo][value="${t.value}"]`)?.focus(); }
+  if (t.dataset.tempo) { mojeTempo()[t.dataset.tempo] = +t.value; zapisz(); rysuj(); $(`[data-tempo][value="${t.value}"]`)?.focus(); }
   if (szkic && t.id === 'nick') szkic.nick = t.value;
   if (szkic && t.name in WYGLAD) { szkic.look[t.name] = +t.value; $('#podglad').innerHTML = portret(szkic.look); }
 });
 document.addEventListener('submit', e => {
   e.preventDefault(); const n = szkic.nick.trim(); if (!n) { $('#blad').textContent = 'Wpisz ksywkę.'; return $('#nick').focus(); }
-  const g = ja(); if (g) Object.assign(g, { nick: n, look: szkic.look }); else { const x = { id: nowyId(), nick: n, look: szkic.look, dni: {} }; pamiec.gracze.push(x); pamiec.kto = x.id; }
+  const g = ja(); if (pamiec.gracze.some(x => x !== g && x.nick.toLowerCase() === n.toLowerCase())) { $('#blad').textContent = 'Taka ksywka już tu jest. Wybierz inną.'; return $('#nick').focus(); }
+  if (!g) czysty(); if (g) Object.assign(g, { nick: n, look: szkic.look }); else { const x = { id: nowyId(), nick: n, look: szkic.look, dni: {} }; pamiec.gracze.push(x); pamiec.kto = x.id; }
   zapisz(); szkic = null; location.hash = 'plan';
 });
 window.claude?.hot?.snapshot?.(() => ({ szkic, nowy, st: { ...ST, ma: stCzas(), idzie: false } }));
