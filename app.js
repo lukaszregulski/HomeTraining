@@ -78,7 +78,7 @@ const maWybor = T => (T.serie?.length || 1) > 1 || T.cw.some(c => c.sek.length >
 
 /* Rysunki i filmy */
 const zywy = id => `<svg viewBox="0 0 200 140" data-ruch="${id}" aria-hidden="true">${figurka(id, POZY[id].s, look())}</svg>`;
-const KLIPY = { pingwin: 'Pingwin', czapla: 'Czapla', 'robak-rece': '1. Same ręce', robak: '2. Ręce i nogi' };
+const KLIPY = { superman: '1. Unieś i trzymaj', 'superman-plywanie': '2. Pływanie', pingwin: 'Pingwin', czapla: 'Czapla', 'robak-rece': '1. Same ręce', 'robak-nogi': '2. Same nogi', robak: Widok3D.ma('robak-nogi') ? '3. Ręce i nogi' : '2. Ręce i nogi' };
 function scena(c, bezFilmu, stoj) {
   const f = !bezFilmu && FILMY[c.id], w3 = (c.rys || []).filter(Widok3D.ma), r = w3.length ? w3 : c.rys || [c.id];
   if (Widok3D.ma(r[0])) { const [prz, tyl] = Widok3D.strony(r[0]), wy = (d, t) => `<button type="button" data-w="${d}">${t}</button>`;

@@ -17,8 +17,8 @@ const TRENINGI = [
     cw: [
       { id: 'deska', nazwa: 'Deska przodem (podpór przodem)', k: 'Deska przodem', czas: '3 × 25 s', przerwa: '30 s (75 s po serii)', tip: 'Ciało w jednej linii, łokcie lekko w tył', sek: [25] },
       { id: 'zolw', nazwa: '„Żółw” (deska na przedramionach)', k: 'Żółw', czas: '3 × 20–25 s', przerwa: '30 s', tip: 'Brak „domku” z pupy i zapadania lędźwi', sek: [20, 25] },
-      { id: 'robak', nazwa: '„Martwy robak” (Dead Bug – wolno)', k: 'Martwy robak', rys: ['robak-rece', 'robak'], czas: '3 × 25 s', przerwa: '30 s', tip: 'Najpierw ruch ręki, potem (gdy łatwo) nogi', sek: [25] },
-      { id: 'superman', nazwa: '„Superman” (pływanie na brzuchu)', k: 'Superman', czas: '3 × 25 s', przerwa: '30 s', tip: 'Mały zakres, bez zadzierania głowy', sek: [25] },
+      { id: 'robak', nazwa: '„Martwy robak” (Dead Bug – wolno)', k: 'Martwy robak', rys: ['robak-rece', 'robak-nogi', 'robak'], czas: '3 × 25 s', przerwa: '30 s', tip: 'Najpierw ruch ręki, potem (gdy łatwo) nogi', sek: [25] },
+      { id: 'superman', nazwa: '„Superman” (pływanie na brzuchu)', k: 'Superman', rys: ['superman', 'superman-plywanie'], czas: '3 × 25 s', przerwa: '30 s', tip: 'Mały zakres, bez zadzierania głowy', sek: [25] },
       { id: 'deska-bok', nazwa: 'Deska bokiem z kolanem na podłodze', k: 'Deska bokiem', czas: '3 × 25 s (zmiana w połowie)', przerwa: '30 s', tip: 'Biodra uniesione nad podłogą', sek: [25], pol: 1 }] },
   { id: 'trening-3', nr: 3, kolor: 'c3', tytul: 'Zwinność, refleks i wytrzymałość', krotko: 'Zwinność, refleks i wytrzymałość',
     kol: ['Ćwiczenie', 'Czas / Rundy', 'Przerwa', 'Wskazówka techniczna'], przerwa: 30, dluga: 90, serie: [3, 4], po: 'rundzie',
